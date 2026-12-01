@@ -210,3 +210,10 @@ td.quebra { white-space: normal; min-width: 220px; }
 .ax-item { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; }
 .ax-item-txt { flex: 1 1 420px; min-width: 0; }
 .ax-item-bt { display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; }
+.ax-ajuda summary { cursor: pointer; font-size: 1.02rem; }
+.ax-ajuda h4 { margin: 18px 0 6px; font-size: .98rem; color: var(--azul); }
+.ax-ajuda p, .ax-ajuda li { color: var(--texto-2); font-size: .92rem; line-height: 1.5; }
+.ax-ajuda ol, .ax-ajuda ul { margin: 4px 0; padding-left: 22px; }
+.ax-ajuda li { margin: 4px 0; }
+.ax-leg-ajuda { list-style: none; padding-left: 0 !important; }
+.ax-pre { background: #f6f8fa; border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; font-size: .8rem; overflow-x: auto; margin: 6px 0; line-height: 1.45; }

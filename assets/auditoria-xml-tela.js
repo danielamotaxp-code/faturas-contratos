@@ -25,25 +25,106 @@
   function esperar() { return new Promise(function (ok) { setTimeout(ok, 20); }); }
   var CORES = { verde: '#C6EFCE', azul: '#BDD7EE', amarelo: '#FFEB9C', vermelho: '#FFC7CE' };
 
+  /* ---------------- explicação (passo a passo) ---------------- */
+  function q(cor) { return '<span class="ax-q" style="background:' + CORES[cor] + ';display:inline-block;vertical-align:middle;margin-right:6px"></span>'; }
+  var AJUDA =
+    '<div class="card ax-ajuda">' +
+      '<details open><summary><b>📘 Como usar a Auditoria XML – leia antes de começar</b> <span class="dica" style="margin:0">(clique para fechar ou abrir)</span></summary>' +
+
+      '<h4>Para que serve</h4>' +
+      '<p>Os contratos que aparecem como <b>"Contrato sem faturas"</b> na planilha de Contratos Pendentes do mês podem ter recebido injeção de energia mesmo sem fatura gerada na plataforma. ' +
+      'Esta aba procura cada um desses clientes nos arquivos XML que baixamos da CEMIG e mostra se ele recebeu energia, de qual gerador, em qual arquivo e quanto (kWh). ' +
+      'A regra da empresa é: <b>se teve injeção no mês de referência, tem que ter no mês seguinte</b>; se não teve, precisamos descobrir por quê. A auditoria aponta quem são; a investigação do motivo vem depois.</p>' +
+
+      '<h4>O que você precisa ter antes</h4>' +
+      '<ol>' +
+        '<li><b>A planilha de Contratos Pendentes do mês</b> (ex.: "5 - Auditoria - Contratos Pendentes Faturamento OUT 2026"): pelo link do Google Planilhas ou pelo arquivo do Excel. Ela precisa ter a coluna <b>Instalação</b> e, de preferência, a coluna <b>Mês de referência</b> (é nela que fica escrito "Contrato sem faturas").</li>' +
+        '<li><b>A pasta com os XMLs do mês, no seu computador</b>, organizada assim:' +
+          '<pre class="ax-pre">Auditoria XML - OUT 2026\n├── 3000367960 - EMPREENDIMENTOS MAIA MARQUES LTDA   ← uma pasta para cada GERADOR (instalação - nome)\n│   └── 5025572026                                  ← pasta com o número do relatório\n│       ├── 5025572026.zip                          ← XML GRANDE (Relatório GD, fica dentro do zip)\n│       ├── 5025572026_20261031.xml                 ← XMLs PEQUENOS (faturas emitidas em cada dia)\n│       ├── 5025572026_20261103.xml\n│       └── …\n├── 3002032319 - Patricia das Dores Lopes\n│   └── …\n└── …</pre>' +
+          'Não precisa descompactar o zip: a plataforma lê o Relatório GD direto de dentro dele.</li>' +
+        '<li>Usar o <b>Google Chrome</b> ou o <b>Microsoft Edge</b> (são os navegadores que deixam o site ler uma pasta do computador).</li>' +
+      '</ol>' +
+
+      '<h4>Passo a passo</h4>' +
+      '<ol>' +
+        '<li><b>Planilha:</b> escolha "Link do Google Planilhas" (cole o link e clique em <b>Ler planilha</b>; se der erro de acesso, conecte o Google no portal) ou "Arquivo do Excel" (escolha o arquivo). ' +
+          'A plataforma mostra quantas linhas leu e quantas têm "Contrato sem faturas" – são essas que serão auditadas. Se quiser auditar todas as linhas, desmarque a opção.</li>' +
+        '<li><b>Nome da planilha e mês de referência:</b> o nome vem preenchido com o nome da planilha, e a plataforma lê dele o mês (ex.: "OUT 2026" → outubro/2026). ' +
+          '<b>Se a planilha não tiver nome</b> ou estiver com um nome diferente, escreva o nome certo no campo (ex.: "Contratos Pendentes OUT 2026"). ' +
+          'Confira sempre o <b>mês de referência</b> ao lado: é ele que vale. Embaixo aparece quais períodos de uso serão conferidos.</li>' +
+        '<li><b>Pasta:</b> clique em <b>📁 Escolher pasta</b> e selecione a pasta do mês (a que tem as pastas dos geradores dentro). ' +
+          'O navegador pergunta se o site pode ver os arquivos: clique em <b>Ver arquivos</b> / <b>Permitir</b>. <b>Os arquivos não são enviados para lugar nenhum</b>: são lidos aqui na sua tela. ' +
+          'Aparece uma tabela com cada gerador, o número do relatório, se o zip foi encontrado e quantos XMLs pequenos ele tem. Se aparecer <b>"falta o zip"</b>, confira a pasta daquele gerador.</li>' +
+        '<li><b>Gerar auditoria:</b> a plataforma lê arquivo por arquivo (mostra o andamento), cruza com a planilha e monta o Excel. Leva poucos segundos. ' +
+          'No fim aparecem as quantidades de cada cor, os casos do amarelo e os botões <b>⬇ Baixar Excel</b> e <b>Criar planilha no Google</b>. A auditoria já fica salva na lista <b>Auditorias salvas</b>.</li>' +
+      '</ol>' +
+
+      '<h4>Como a plataforma confere</h4>' +
+      '<ul>' +
+        '<li>Vale sempre o <b>período de uso</b> do Relatório GD (o mês em que o crédito é usado pelo cliente). Ela confere o <b>mês de referência</b> e o <b>mês seguinte</b>. Ex.: auditoria de OUT/2026 → períodos de uso 2026/10 e 2026/11; de NOV/2026 → 2026/11 e 2026/12.</li>' +
+        '<li>Procura cada cliente pela <b>Instalação</b>; se a planilha não tiver a instalação, procura pela <b>UC</b>.</li>' +
+        '<li>Procura em <b>todos os geradores</b> da pasta (a coluna "Usina" da planilha nem sempre é o gerador onde o cliente está).</li>' +
+        '<li><b>XML grande</b> (Relatório GD): traz, mês a mês, a quota do cliente e o <b>recebimento</b> (kWh injetado). A plataforma soma ponta e fora de ponta do mesmo mês. O relatório traz o histórico inteiro do gerador.</li>' +
+        '<li><b>XMLs pequenos</b> (faturas do dia): mostram se saiu fatura para o cliente, com a energia compensada (kWh e R$), valor, vencimento e nota fiscal.</li>' +
+      '</ul>' +
+
+      '<h4>Classificação (cor das colunas novas)</h4>' +
+      '<ul class="ax-leg-ajuda">' +
+        '<li>' + q('verde') + '<b>1 – Teve injeção no mês de referência e no seguinte.</b></li>' +
+        '<li>' + q('azul') + '<b>2 – Não teve no mês de referência, teve no seguinte</b> (começou a receber depois).</li>' +
+        '<li>' + q('amarelo') + '<b>3 – Não teve em nenhum dos dois, mas aparece no rateio em outros meses.</b> A coluna Justificativa diz o caso: entrou no rateio depois (com ou sem injeção), teve injeção antes e parou, está no rateio com recebimento zero, ou teve no mês de referência e não teve no seguinte (verificar).</li>' +
+        '<li>' + q('vermelho') + '<b>4 – Não aparece em nenhum mês, em nenhum XML.</b></li>' +
+      '</ul>' +
+
+      '<h4>O que é gerado</h4>' +
+      '<p>Um Excel chamado <b>"Auditoria XML - Contratos Pendentes MÊS ANO.xlsx"</b>, com 3 abas:</p>' +
+      '<ul>' +
+        '<li><b>Resumo XML</b> – quantas linhas foram auditadas, quantas ficaram em cada cor, os casos do amarelo, em quais geradores os clientes foram encontrados e quantos registros foram lidos de cada pasta.</li>' +
+        '<li><b>Legenda</b> – o significado de cada cor, os casos do amarelo e como ler as colunas.</li>' +
+        '<li><b>Faturas não geradas</b> – a planilha original com as colunas novas no final: Classificação, Justificativa, Injeção e recebimento (kWh) no mês de referência e no seguinte, primeiro mês de uso no rateio, último mês com injeção, gerador, onde foi encontrado; ' +
+          'colunas <b>azuis</b> do XML grande (pasta e arquivo, quota, histórico de recebimento por período de uso) e colunas <b>verdes</b> do XML pequeno (pasta e arquivo do dia, mês da conta, emissão, vencimento, energia compensada em kWh e R$, valor total, nota fiscal). ' +
+          'Só as linhas auditadas aparecem (as outras ficam escondidas pelo filtro). O cabeçalho e as colunas do cliente até a Instalação ficam fixos. Quando há vários meses ou faturas, cada um fica numa linha dentro da célula, do mais recente para o mais antigo.</li>' +
+      '</ul>' +
+
+      '<h4>Depois de gerar</h4>' +
+      '<ul>' +
+        '<li><b>Auditorias salvas:</b> cada auditoria fica guardada na plataforma, separada por mês, para toda a equipe. Dá para <b>Baixar</b> de novo, <b>Criar no Google</b> / <b>Abrir no Google</b> e <b>Excluir</b> (pede confirmação).</li>' +
+        '<li><b>Criar planilha no Google:</b> envia o Excel para o Google Drive de quem clicou, já como planilha do Google, com as cores. A planilha fica só com essa pessoa: para a equipe ver, compartilhe pelo próprio Google (botão Compartilhar).</li>' +
+        '<li>Se gerar de novo para o mesmo mês (por exemplo, com mais XMLs), a nova auditoria aparece junto das anteriores; exclua a que não vale mais.</li>' +
+      '</ul>' +
+
+      '<h4>Se der algum problema</h4>' +
+      '<ul>' +
+        '<li><b>"Escolher pasta" não abre a pasta:</b> use o Chrome ou o Edge.</li>' +
+        '<li><b>"Não encontrei uma aba com a coluna Instalação":</b> a planilha precisa ter uma coluna chamada Instalação.</li>' +
+        '<li><b>Erro ao ler pelo link:</b> conecte o Google no portal ou envie o arquivo do Excel.</li>' +
+        '<li><b>"Não encontrei nenhum XML grande":</b> a pasta escolhida não tem os zips dos geradores. Confira se escolheu a pasta do mês certa.</li>' +
+        '<li><b>Mês errado:</b> corrija o mês de referência no passo 2 antes de gerar.</li>' +
+      '</ul>' +
+      '</details>' +
+    '</div>';
+
   /* ---------------- montagem ---------------- */
   function montar() {
     var el = $('[data-painel="auditoria-xml"]');
-    el.innerHTML =
-      '<div class="card">' +
+    el.innerHTML = AJUDA +
+      '<div class="card" style="margin-top:14px">' +
         '<div class="card-titulo"><span class="selo">X</span><h2>Auditoria XML – injeção de energia CEMIG</h2></div>' +
         '<p class="ajuda">Confere, para cada contrato <b>sem fatura</b> da planilha de Contratos Pendentes do mês, se a instalação recebeu injeção nos XMLs da CEMIG. ' +
         'Vale sempre o <b>período de uso</b> do Relatório GD: o <b>mês de referência</b> e o <b>mês seguinte</b> (ex.: OUT/2026 → usos 2026/10 e 2026/11). ' +
         'A plataforma procura em todos os geradores da pasta: no <b>XML grande</b> (Relatório GD, dentro do zip) e nos <b>XMLs pequenos</b> (faturas de cada dia). ' +
         'Os XMLs são lidos aqui no navegador, sem sair do computador. Funciona no <b>Chrome</b> ou no <b>Edge</b>.</p>' +
         '<div class="ax-passos">' +
-          '<div class="ax-passo"><div class="ax-num">1</div><div class="ax-corpo"><b>Mês de referência</b>' +
-            '<div class="filtros"><input type="month" id="ax-mes" class="campo" style="width:auto"><span class="dica" id="ax-mes-dica" style="margin:0"></span></div></div></div>' +
-          '<div class="ax-passo"><div class="ax-num">2</div><div class="ax-corpo"><b>Planilha de Contratos Pendentes do mês</b>' +
+          '<div class="ax-passo"><div class="ax-num">1</div><div class="ax-corpo"><b>Planilha de Contratos Pendentes do mês</b>' +
             '<div class="segmentado" id="ax-modo" style="margin:6px 0"><button type="button" data-m="link" class="ativo">Link do Google Planilhas</button><button type="button" data-m="arquivo">Arquivo do Excel</button></div>' +
             '<div class="filtros" id="ax-linha-link"><input type="url" id="ax-link" class="campo campo-link" placeholder="Link da planilha (Google Planilhas)"><button class="btn" type="button" id="ax-ler-link">Ler planilha</button></div>' +
             '<div class="filtros" id="ax-linha-arq" hidden><input type="file" id="ax-arquivo" accept=".xlsx,.xls"></div>' +
             '<label class="ax-check"><input type="checkbox" id="ax-so-sem" checked> Auditar só as linhas <b>"Contrato sem faturas"</b> (coluna Mês de referência)</label>' +
             '<div id="ax-plan-info" class="dica"></div></div></div>' +
+          '<div class="ax-passo"><div class="ax-num">2</div><div class="ax-corpo"><b>Nome da planilha e mês de referência</b>' +
+            '<div class="filtros"><input type="text" id="ax-nome" class="campo campo-link" placeholder="Nome da planilha (ex.: Contratos Pendentes OUT 2026)">' +
+            '<label class="ax-check" style="margin:0">Mês de referência <input type="month" id="ax-mes" class="campo" style="width:auto"></label></div>' +
+            '<div class="dica" id="ax-mes-dica"></div></div></div>' +
           '<div class="ax-passo"><div class="ax-num">3</div><div class="ax-corpo"><b>Pasta dos XMLs do mês</b> <span class="dica" style="margin:0">(ex.: "Auditoria XML - OUT 2026", com uma pasta para cada gerador)</span>' +
             '<div class="filtros" style="margin-top:6px"><button class="btn" type="button" id="ax-pasta">📁 Escolher pasta</button><span class="dica" id="ax-pasta-nome" style="margin:0"></span></div>' +
             '<input type="file" id="ax-pasta-input" webkitdirectory directory multiple hidden>' +
@@ -58,7 +139,8 @@
         '<div id="ax-lista"><p class="vazio">Carregando…</p></div></div>';
 
     $('#ax-mes').value = mesPadrao(); atualizarDicaMes();
-    $('#ax-mes').addEventListener('change', function () { atualizarDicaMes(); renderResultadoVazio(); });
+    $('#ax-mes').addEventListener('change', function () { est.mesManual = true; atualizarDicaMes(); renderResultadoVazio(); });
+    $('#ax-nome').addEventListener('input', function () { est.planNome = this.value.trim(); var m = AX.mesDoTexto(this.value); if (m) { $('#ax-mes').value = m; est.mesManual = false; } atualizarDicaMes(); podeGerar(); });
     Array.prototype.forEach.call(document.querySelectorAll('#ax-modo button'), function (b) {
       b.addEventListener('click', function () {
         est.modo = b.dataset.m;
@@ -76,10 +158,15 @@
   }
 
   function atualizarDicaMes() {
-    var m = $('#ax-mes').value; if (!m) { $('#ax-mes-dica').textContent = ''; return; }
-    $('#ax-mes-dica').textContent = 'Confere os usos ' + AX.usoDe(m) + ' (' + AX.rotCurto(m) + ') e ' + AX.usoDe(AX.proximoMes(m)) + ' (' + AX.rotCurto(AX.proximoMes(m)) + ').';
+    var m = $('#ax-mes').value, nome = ($('#ax-nome') && $('#ax-nome').value) || '', doNome = AX.mesDoTexto(nome);
+    if (!m) { $('#ax-mes-dica').textContent = 'Escolha o mês de referência.'; return; }
+    var txt = 'A auditoria vai conferir os períodos de uso ' + AX.usoDe(m) + ' (' + AX.rotCurto(m) + ') e ' + AX.usoDe(AX.proximoMes(m)) + ' (' + AX.rotCurto(AX.proximoMes(m)) + ').';
+    if (!nome) txt += ' Se a planilha não tiver nome, escreva um aqui (ex.: Contratos Pendentes ' + AX.rotCurto(m).replace('/', ' ') + ').';
+    else if (!doNome) txt += ' Não encontrei o mês no nome: confira o mês escolhido ao lado.';
+    else if (doNome !== m) txt += ' Atenção: o nome indica ' + AX.rotCurto(doNome) + ', mas o mês escolhido é ' + AX.rotCurto(m) + '.';
+    $('#ax-mes-dica').textContent = txt;
   }
-  function podeGerar() { $('#ax-gerar').disabled = !(est.plan && est.arquivos && est.arquivos.length && $('#ax-mes').value) || est.gerando; }
+  function podeGerar() { $('#ax-gerar').disabled = !(est.plan && est.arquivos && est.arquivos.length && $('#ax-mes').value && $('#ax-nome').value.trim()) || est.gerando; }
 
   /* ---------------- planilha ---------------- */
   function escolherAba(abas) { // { nome: matriz } -> melhor interpretação
@@ -100,14 +187,14 @@
   function usarPlanilha(melhor, nome, link) {
     if (!melhor) { est.plan = null; $('#ax-plan-info').innerHTML = '<span class="erro">Não encontrei uma aba com a coluna <b>Instalação</b> nessa planilha.</span>'; podeGerar(); return; }
     est.plan = prepararPlan(melhor.plan); est.planNome = nome; est.planLink = link || ''; est.planAba = melhor.nome;
-    var m = AX.mesDoTexto(nome); if (m) { $('#ax-mes').value = m; atualizarDicaMes(); }
-    mostrarPlanInfo(); podeGerar();
+    $('#ax-nome').value = nome || ''; var m = AX.mesDoTexto(nome); if (m) $('#ax-mes').value = m;
+    atualizarDicaMes(); mostrarPlanInfo(); podeGerar();
   }
   function mostrarPlanInfo() {
     var p = est.plan; if (!p) return;
     var sem = p.linhas.filter(function (l) { return AX.eSemFatura(p, l); }).length, so = $('#ax-so-sem').checked;
     var aviso = p.idx.mesRef < 0 ? ' <span class="erro">A planilha não tem a coluna "Mês de referência": todas as linhas serão auditadas.</span>' : '';
-    $('#ax-plan-info').innerHTML = '✔ <b>' + esc(est.planNome) + '</b> (aba ' + esc(est.planAba) + '): ' + n(p.linhas.length) + ' linhas, ' +
+    $('#ax-plan-info').innerHTML = '✔ Planilha lida (aba ' + esc(est.planAba) + '): ' + n(p.linhas.length) + ' linhas, ' +
       n(sem) + ' com "Contrato sem faturas". Serão auditadas <b>' + n(so && p.idx.mesRef >= 0 ? sem : p.linhas.length) + '</b>.' + aviso;
   }
   function lerLink() {
@@ -170,9 +257,9 @@
     est.arquivos = lista; est.grupos = grupos;
     var ks = Object.keys(grupos).sort();
     var mes = AX.mesDoTexto(est.pastaNome);
-    if (mes && !est.plan) { $('#ax-mes').value = mes; atualizarDicaMes(); }
+    if (mes && !AX.mesDoTexto($('#ax-nome').value)) { $('#ax-mes').value = mes; atualizarDicaMes(); }
     $('#ax-pasta-nome').innerHTML = '<b>' + esc(est.pastaNome) + '</b>: ' + n(lista.length) + ' arquivos em ' + ks.length + ' pasta(s) de gerador.' +
-      (mes && mes !== $('#ax-mes').value ? ' <span class="erro">O nome da pasta indica ' + AX.rotCurto(mes) + ', e o mês escolhido é ' + AX.rotCurto($('#ax-mes').value) + '.</span>' : '');
+      (mes && mes !== $('#ax-mes').value && AX.mesDoTexto($('#ax-nome').value) ? ' <span class="erro">O nome da pasta indica ' + AX.rotCurto(mes) + ', e o mês escolhido é ' + AX.rotCurto($('#ax-mes').value) + '.</span>' : '');
     $('#ax-pasta-info').innerHTML = ks.length ? '<div class="tabela-wrap"><table class="tabela ax-tab"><thead><tr><th>Gerador</th><th>Relatório</th><th>XML grande (zip)</th><th>XMLs pequenos</th></tr></thead><tbody>' +
       ks.map(function (k) { var g = grupos[k]; return '<tr><td>' + esc(g.ger) + '</td><td>' + esc(g.rel) + '</td><td>' + (g.zips ? '✔ ' + g.zips : '<span class="erro">falta o zip</span>') + '</td><td>' + n(g.xmls) + '</td></tr>'; }).join('') +
       '</tbody></table></div>' : '<p class="erro">Não encontrei arquivos .zip ou .xml nessa pasta.</p>';
@@ -276,7 +363,7 @@
     var app = APP(), repo = app.repo(), agora = new Date(), id = carimbo(agora);
     var caminho = PASTA + res.mes + '/' + id + ' - ' + seguro(nome);
     var reg = { id: id, mes: res.mes, nome: nome, arquivo: caminho, quando: agora.toISOString(), quem: app.nome(),
-      planilha: { nome: est.planNome, link: est.planLink, aba: est.planAba }, pasta: est.pastaNome,
+      planilha: { nome: $('#ax-nome').value.trim(), link: est.planLink, aba: est.planAba }, pasta: est.pastaNome,
       auditadas: res.auditadas, contagem: res.contagem, subAmarelo: res.subAmarelo, porGerador: res.porGerador, pastas: res.pastas };
     return repo.gravarBytes(caminho, bytes, 'Auditoria XML ' + AX.rotCurto(res.mes) + ' (' + app.nome() + ')').then(function () {
       return repo.atualizarJSON(IDX, [], function (lista) { lista.push(reg); return lista; }, 'Auditoria XML: índice (' + app.nome() + ')');
