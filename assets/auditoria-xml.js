@@ -107,6 +107,10 @@
     if (h < 0) return null;
     var cab = (matriz[h] || []).map(function (c) { return c == null ? '' : String(c); });
     while (cab.length && !cab[cab.length - 1]) cab.pop();
+    // planilha que já passou por uma Auditoria XML: ignora as colunas da auditoria antiga (a partir de "Classificação" + "Justificativa")
+    for (var k = 0; k < cab.length - 1; k++) {
+      if (norm(cab[k]) === 'classificacao' && norm(cab[k + 1]) === 'justificativa') { cab = cab.slice(0, k); break; }
+    }
     function col(teste) { for (var c = 0; c < cab.length; c++) if (teste(norm(cab[c]))) return c; return -1; }
     var idx = {
       inst: col(function (n) { return /^instala/.test(n); }),
