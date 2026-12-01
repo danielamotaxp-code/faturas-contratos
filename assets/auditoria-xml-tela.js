@@ -10,7 +10,7 @@
   'use strict';
 
   var AX = window.AuditoriaXML, APP = function () { return window.FaturasApp; };
-  var IDX = 'dados/auditoria-xml/indice.json', PASTA = 'dados/auditoria-xml/';
+  var IDX = 'dados/auditoria-xml/indice.json', PASTA = 'dados/auditoria-xml/', GERADORES = 'dados/auditoria-xml/geradores.json';
   var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   var est = { plan: null, planNome: '', planLink: '', arquivos: null, pastaNome: '', gerando: false, ultimo: null, lista: null, montado: false, modo: 'link' };
 
@@ -30,10 +30,17 @@
   var AJUDA =
     '<div class="card ax-ajuda">' +
       '<div class="card-titulo"><span class="selo">?</span><h3>Como fazer a auditoria</h3></div>' +
+      '<p class="ax-sub-tit">Parte 1 – Montar a pasta do mês <span class="dica" style="margin:0">(pule se a pasta já estiver pronta)</span></p>' +
+      '<ol class="ax-simples">' +
+        '<li>No <b>CEMIG Atende</b>, para cada gerador: escolha a instalação no topo → <b>Mini / Micro Geração Distribuída</b> → <b>Consulta Saldo GD</b> (o arquivo baixa sozinho).</li>' +
+        '<li>Aqui, coloque a <b>lista de geradores</b> e <b>todos os arquivos baixados</b>, do jeito que vieram.</li>' +
+        '<li>Confira se não falta nenhum gerador e clique em <b>Salvar a pasta no computador</b> (ou <b>Usar na auditoria</b>).</li>' +
+      '</ol>' +
+      '<p class="ax-sub-tit">Parte 2 – Auditoria</p>' +
       '<ol class="ax-simples">' +
         '<li><b>Coloque a planilha de Contratos Pendentes do mês</b> (link do Google ou arquivo do Excel).</li>' +
         '<li><b>Confira o nome e o mês</b> que aparecem. Se a planilha não tiver nome, escreva um (ex.: Contratos Pendentes OUT 2026).</li>' +
-        '<li><b>Escolha a pasta do mês com os XMLs da CEMIG</b> (ex.: "Auditoria XML - OUT 2026").</li>' +
+        '<li><b>Escolha a pasta do mês</b> (ou use a que você montou na Parte 1).</li>' +
         '<li><b>Clique em Gerar auditoria.</b></li>' +
       '</ol>' +
       '<p class="ax-simples-fim">Pronto: a plataforma confere se cada cliente sem fatura recebeu energia no mês e no mês seguinte, pinta cada um com uma cor ' +
@@ -45,7 +52,14 @@
       'Esta aba procura cada um desses clientes nos arquivos XML que baixamos da CEMIG e mostra se ele recebeu energia, de qual gerador, em qual arquivo e quanto (kWh). ' +
       'A regra da empresa é: <b>se teve injeção no mês de referência, tem que ter no mês seguinte</b>; se não teve, precisamos descobrir por quê. A auditoria aponta quem são; a investigação do motivo vem depois.</p>' +
 
-      '<h4>O que você precisa ter antes</h4>' +
+      '<h4>Parte 1 – Montar a pasta do mês</h4>' +
+      '<ul>' +
+        '<li><b>Lista de geradores:</b> a planilha que a Ytala envia (colunas <b>Número instalação</b> e <b>Gerador</b>). Ela fica salva na plataforma; só precisa enviar de novo quando mudar algum gerador.</li>' +
+        '<li><b>Arquivos da CEMIG:</b> no CEMIG Atende, com o acesso da cooperativa, escolha no topo a instalação de cada gerador, clique em Mini / Micro Geração Distribuída e depois em Consulta Saldo GD. Coloque aqui todos os arquivos baixados, sem descompactar e sem renomear.</li>' +
+        '<li>A plataforma descobre de qual gerador é cada arquivo pela <b>instalação do gerador escrita dentro do Relatório GD</b> e mostra uma tabela: ✔ para quem já tem arquivo e ⚠ <b>Falta baixar</b> para quem falta. Arquivo de um gerador que não está na lista aparece como "Gerador não está na lista".</li>' +
+        '<li><b>Salvar a pasta no computador</b> (Chrome/Edge): você escolhe onde, e a plataforma cria a pasta "Auditoria XML - MÊS ANO" com uma pasta "instalação - nome" para cada gerador e, dentro, a pasta do relatório com o zip e os XMLs de cada dia – igual à que era feita à mão. <b>Baixar a pasta em zip</b> faz o mesmo num arquivo zip. <b>Usar na auditoria</b> leva a pasta direto para a Parte 2.</li>' +
+      '</ul>' +
+      '<h4>O que você precisa ter antes (Parte 2)</h4>' +
       '<ol>' +
         '<li><b>A planilha de Contratos Pendentes do mês</b> (ex.: "5 - Auditoria - Contratos Pendentes Faturamento OUT 2026"): pelo link do Google Planilhas ou pelo arquivo do Excel. Ela precisa ter a coluna <b>Instalação</b> e, de preferência, a coluna <b>Mês de referência</b> (é nela que fica escrito "Contrato sem faturas").</li>' +
         '<li><b>A pasta com os XMLs do mês, no seu computador</b>, organizada assim:' +
@@ -116,9 +130,9 @@
   /* ---------------- montagem ---------------- */
   function montar() {
     var el = $('[data-painel="auditoria-xml"]');
-    el.innerHTML = AJUDA +
+    el.innerHTML = AJUDA + PARTE1 +
       '<div class="card" style="margin-top:14px">' +
-        '<div class="card-titulo"><span class="selo">X</span><h2>Auditoria XML – injeção de energia CEMIG</h2></div>' +
+        '<div class="card-titulo"><span class="selo">2</span><h2>Parte 2 – Auditoria XML</h2></div>' +
         '<p class="ajuda">Siga os 4 passos. Use o <b>Chrome</b> ou o <b>Edge</b>.</p>' +
         '<div class="ax-passos">' +
           '<div class="ax-passo"><div class="ax-num">1</div><div class="ax-corpo"><b>Planilha de Contratos Pendentes do mês</b>' +
@@ -160,6 +174,7 @@
     $('#ax-pasta').addEventListener('click', escolherPasta);
     $('#ax-pasta-input').addEventListener('change', function () { usarListaInput(this.files); });
     $('#ax-gerar').addEventListener('click', gerar);
+    iniciarParte1();
     est.montado = true;
   }
 
@@ -435,6 +450,161 @@
       })
       .then(function () { msg(''); window.open(reg.google.link, '_blank', 'noopener'); renderResultado(); carregarLista(); })
       .catch(function (e) { msg(e.message); b.disabled = false; });
+  }
+
+
+  /* ================= Parte 1: montar a pasta do mês ================= */
+  var PARTE1 =
+    '<div class="card" style="margin-top:14px" id="ax-p1">' +
+      '<div class="card-titulo"><span class="selo">1</span><h2>Parte 1 – Montar a pasta do mês (arquivos da CEMIG)</h2></div>' +
+      '<p class="ajuda">Se a pasta do mês já está pronta no computador, pule para a <b>Parte 2</b>.</p>' +
+      '<p class="ax-sub-tit">No site da CEMIG:</p>' +
+      '<ol class="ax-simples">' +
+        '<li>Entre no <b>CEMIG Atende</b> com o acesso da cooperativa.</li>' +
+        '<li>No topo da página, escolha a <b>instalação do gerador</b> (os geradores estão na lista abaixo).</li>' +
+        '<li>Clique em <b>Mini / Micro Geração Distribuída</b> e depois em <b>Consulta Saldo GD</b>. O arquivo baixa sozinho.</li>' +
+        '<li>Volte e repita para <b>cada gerador</b>. Não precisa tirar do zip nem renomear nada.</li>' +
+      '</ol>' +
+      '<p class="ax-sub-tit">Aqui na plataforma:</p>' +
+      '<div class="ax-passos">' +
+        '<div class="ax-passo"><div class="ax-num">a</div><div class="ax-corpo"><b>Mês da pasta</b>' +
+          '<div class="filtros"><input type="month" id="ax1-mes" class="campo" style="width:auto"><span class="dica" id="ax1-mes-dica" style="margin:0"></span></div></div></div>' +
+        '<div class="ax-passo"><div class="ax-num">b</div><div class="ax-corpo"><b>Lista de geradores</b> <span class="dica" style="margin:0">(planilha com as colunas Número instalação e Gerador)</span>' +
+          '<div class="filtros" style="margin-top:6px"><input type="file" id="ax1-ger-arq" accept=".xlsx,.xls,.csv"></div>' +
+          '<div class="dica" id="ax1-ger-info">Carregando a última lista salva…</div></div></div>' +
+        '<div class="ax-passo"><div class="ax-num">c</div><div class="ax-corpo"><b>Arquivos baixados da CEMIG</b> <span class="dica" style="margin:0">(escolha todos de uma vez, ou arraste para cá)</span>' +
+          '<div class="ax-soltar" id="ax1-soltar"><input type="file" id="ax1-arqs" accept=".zip,.xml" multiple><span class="dica" style="margin:0">ou arraste os arquivos aqui</span></div>' +
+          '<div class="dica" id="ax1-arqs-info"></div></div></div>' +
+      '</div>' +
+      '<div id="ax1-conferencia"></div>' +
+      '<div class="filtros" style="margin-top:12px">' +
+        '<button class="btn btn-primario" type="button" id="ax1-salvar" disabled>💾 Salvar a pasta no computador</button>' +
+        '<button class="btn" type="button" id="ax1-zip" disabled>⬇ Baixar a pasta em zip</button>' +
+        '<button class="btn" type="button" id="ax1-usar" disabled>Usar na auditoria (Parte 2) →</button>' +
+        '<span class="dica" id="ax1-msg" style="margin:0"></span></div>' +
+    '</div>';
+
+  var p1 = { geradores: null, gerInfo: '', org: null, conf: null, entradas: [] };
+  function nomePastaMes() { return 'Auditoria XML - ' + AX.rotCurto($('#ax1-mes').value || mesPadrao()).replace('/', ' '); }
+  function iniciarParte1() {
+    $('#ax1-mes').value = mesPadrao(); dicaP1();
+    $('#ax1-mes').addEventListener('change', function () { dicaP1(); if (this.value) { $('#ax-mes').value = this.value; atualizarDicaMes(); } });
+    $('#ax1-ger-arq').addEventListener('change', lerListaGeradores);
+    $('#ax1-arqs').addEventListener('change', function () { receberArquivos(this.files); this.value = ''; });
+    var zona = $('#ax1-soltar');
+    zona.addEventListener('dragover', function (e) { e.preventDefault(); zona.classList.add('sobre'); });
+    zona.addEventListener('dragleave', function () { zona.classList.remove('sobre'); });
+    zona.addEventListener('drop', function (e) { e.preventDefault(); zona.classList.remove('sobre'); receberArquivos(e.dataTransfer.files); });
+    $('#ax1-salvar').addEventListener('click', salvarNoComputador);
+    $('#ax1-zip').addEventListener('click', baixarZipPasta);
+    $('#ax1-usar').addEventListener('click', usarNaAuditoria);
+    if (!window.showDirectoryPicker) $('#ax1-salvar').title = 'Disponível no Chrome e no Edge';
+    carregarGeradores();
+  }
+  function dicaP1() { $('#ax1-mes-dica').textContent = 'A pasta vai se chamar "' + nomePastaMes() + '".'; }
+  function carregarGeradores() {
+    var repo = APP() && APP().repo(); if (!repo) return;
+    repo.lerJSON(GERADORES, null).then(function (j) {
+      if (j && j.geradores && j.geradores.length && !p1.geradores) {
+        p1.geradores = j.geradores;
+        p1.gerInfo = 'Usando a última lista salva (' + j.geradores.length + ' geradores, enviada por ' + (j.quem || '—') + ' em ' + dataHora(j.quando) + (j.arquivo ? ', arquivo ' + j.arquivo : '') + '). Para trocar, escolha outra planilha.';
+      } else if (!p1.geradores) p1.gerInfo = 'Nenhuma lista salva ainda. Escolha a planilha de geradores.';
+      $('#ax1-ger-info').textContent = p1.gerInfo; conferirP1();
+    }).catch(function (e) { $('#ax1-ger-info').textContent = e.message; });
+  }
+  function lerListaGeradores() {
+    var f = this.files[0]; if (!f) return;
+    $('#ax1-ger-info').textContent = 'Lendo…';
+    f.arrayBuffer().then(function (buf) {
+      var wb = window.XLSX.read(buf, { type: 'array' }), melhor = null;
+      wb.SheetNames.forEach(function (nm) {
+        var g = window.AuditoriaXMLPasta.lerGeradores(window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }));
+        if (g && (!melhor || g.length > melhor.length)) melhor = g;
+      });
+      if (!melhor || !melhor.length) throw new Error('Não encontrei as colunas "Número instalação" e "Gerador" nessa planilha.');
+      p1.geradores = melhor;
+      var app = APP();
+      p1.gerInfo = '✔ ' + melhor.length + ' geradores lidos de ' + f.name + '. A lista fica salva na plataforma para as próximas vezes.';
+      $('#ax1-ger-info').textContent = p1.gerInfo; conferirP1();
+      return app.repo().gravarBytes(GERADORES, new TextEncoder().encode(JSON.stringify({ quando: new Date().toISOString(), quem: app.nome(), arquivo: f.name, geradores: melhor })),
+        'Auditoria XML: lista de geradores (' + app.nome() + ')').catch(function () {
+          return app.repo().info(GERADORES).then(function (m) { return app.repo().gravarBytes(GERADORES, new TextEncoder().encode(JSON.stringify({ quando: new Date().toISOString(), quem: app.nome(), arquivo: f.name, geradores: melhor })), 'Auditoria XML: lista de geradores (' + app.nome() + ')', m && m.sha); });
+        });
+    }).catch(function (e) { $('#ax1-ger-info').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+  }
+  function receberArquivos(files) {
+    var novos = Array.prototype.slice.call(files || []);
+    if (!novos.length) return;
+    novos.forEach(function (f) { if (!p1.entradas.some(function (e) { return e.nome === f.name && e.dados.size === f.size; })) p1.entradas.push({ nome: f.name, dados: f }); });
+    $('#ax1-arqs-info').textContent = 'Abrindo os arquivos…';
+    window.AuditoriaXMLPasta.organizar(p1.entradas, window.JSZip, function (t) { $('#ax1-arqs-info').textContent = t; }).then(function (org) {
+      p1.org = org;
+      $('#ax1-arqs-info').innerHTML = n(p1.entradas.length) + ' arquivo(s) colocado(s): ' + esc(p1.entradas.map(function (e) { return e.nome; }).join(', ')) +
+        ' <button class="btn btn-link" type="button" id="ax1-limpar">limpar</button>';
+      $('#ax1-limpar').addEventListener('click', function () { p1.entradas = []; p1.org = null; $('#ax1-arqs-info').textContent = ''; conferirP1(); });
+      conferirP1();
+    });
+  }
+  function conferirP1() {
+    var PZ = window.AuditoriaXMLPasta, el = $('#ax1-conferencia');
+    if (!p1.org && !p1.geradores) { el.innerHTML = ''; return; }
+    var conf = PZ.conferir(p1.org || { relatorios: {}, avisos: [] }, p1.geradores || []);
+    p1.conf = conf;
+    var linhas = conf.itens.map(function (it) {
+      var ok = it.rels.length > 0, r = it.rels[0];
+      return '<tr class="' + (ok ? 'ok' : 'falta') + '"><td>' + (ok ? '✔' : '⚠') + '</td><td>' + esc(it.g.inst) + '</td><td>' + esc(it.g.nome) + (it.g.sigla ? ' <span class="dica" style="margin:0">(' + esc(it.g.sigla) + ')</span>' : '') + '</td>' +
+        '<td>' + (ok ? it.rels.map(function (x) { return esc(x.rel); }).join(', ') : '<b>Falta baixar</b>') + '</td>' +
+        '<td>' + (ok ? (r.zip || r.xmlGrandeSolto ? '✔' : '<span class="erro">falta</span>') : '') + '</td><td>' + (ok ? n(Object.keys(r.pequenos).length) : '') + '</td></tr>';
+    }).join('');
+    var fora = conf.fora.map(function (r) {
+      return '<tr class="falta"><td>?</td><td>' + esc(r.inst || '—') + '</td><td><span class="erro">Gerador não está na lista</span></td><td>' + esc(r.rel) + '</td><td>' + (r.zip || r.xmlGrandeSolto ? '✔' : '<span class="erro">falta</span>') + '</td><td>' + n(Object.keys(r.pequenos).length) + '</td></tr>';
+    }).join('');
+    var faltam = conf.itens.filter(function (it) { return !it.rels.length; }).length, prontos = conf.itens.length - faltam;
+    var avisos = p1.org && p1.org.avisos.length ? '<details class="dica"><summary>' + p1.org.avisos.length + ' aviso(s)</summary><ul>' + p1.org.avisos.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></details>' : '';
+    el.innerHTML = '<div class="tabela-wrap"><table class="tabela ax-tab ax-conf"><thead><tr><th></th><th>Instalação</th><th>Gerador</th><th>Relatório</th><th>XML grande</th><th>XMLs pequenos</th></tr></thead><tbody>' + linhas + fora + '</tbody></table></div>' +
+      '<p class="dica">' + (p1.geradores ? prontos + ' de ' + conf.itens.length + ' geradores com arquivo.' + (faltam ? ' <b>Faltam ' + faltam + '</b>: baixe na CEMIG e coloque aqui.' : ' Todos os geradores da lista estão aqui.') : 'Coloque a lista de geradores para conferir se falta algum.') + '</p>' + avisos;
+    var tem = p1.org && Object.keys(p1.org.relatorios).length > 0;
+    $('#ax1-salvar').disabled = !tem || !window.showDirectoryPicker; $('#ax1-zip').disabled = !tem; $('#ax1-usar').disabled = !tem;
+  }
+  function listaDaPasta() { return window.AuditoriaXMLPasta.arquivosDaPasta(p1.conf, window.JSZip); }
+  function salvarNoComputador() {
+    var msg = $('#ax1-msg'), nomeRaiz = nomePastaMes();
+    window.showDirectoryPicker({ id: 'auditoria-xml-salvar', mode: 'readwrite' }).then(function (destino) {
+      msg.textContent = 'Salvando…';
+      return listaDaPasta().then(function (lista) {
+        return destino.getDirectoryHandle(nomeRaiz, { create: true }).then(function (raizDir) {
+          var feitos = 0;
+          return lista.reduce(function (p, a) {
+            return p.then(function () {
+              var partes = a.caminho.split('/'), nome = partes.pop();
+              return partes.reduce(function (pd, parte) { return pd.then(function (d) { return d.getDirectoryHandle(parte, { create: true }); }); }, Promise.resolve(raizDir))
+                .then(function (d) { return d.getFileHandle(nome, { create: true }); })
+                .then(function (fh) { return fh.createWritable(); })
+                .then(function (w) { return w.write(a.dados).then(function () { return w.close(); }); })
+                .then(function () { feitos++; msg.textContent = 'Salvando ' + feitos + ' de ' + lista.length + '…'; });
+            });
+          }, Promise.resolve()).then(function () { msg.innerHTML = '✔ Pasta <b>' + esc(nomeRaiz) + '</b> salva em <b>' + esc(destino.name) + '</b> (' + lista.length + ' arquivos).'; });
+        });
+      });
+    }).catch(function (e) { if (e && e.name === 'AbortError') { msg.textContent = ''; return; } msg.innerHTML = '<span class="erro">Não consegui salvar: ' + esc(e.message || e) + '</span>'; });
+  }
+  function baixarZipPasta() {
+    var msg = $('#ax1-msg'), nomeRaiz = nomePastaMes(); msg.textContent = 'Montando o zip…';
+    listaDaPasta().then(function (lista) {
+      var z = new window.JSZip();
+      lista.forEach(function (a) { z.file(nomeRaiz + '/' + a.caminho, a.dados); });
+      return z.generateAsync({ type: 'uint8array', compression: 'STORE' });
+    }).then(function (b) { APP().baixarBytes(b, nomeRaiz + '.zip', 'application/zip'); msg.textContent = '✔ Zip baixado. Descompacte para ter a pasta.'; })
+      .catch(function (e) { msg.innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+  }
+  function usarNaAuditoria() {
+    listaDaPasta().then(function (lista) {
+      est.pastaNome = nomePastaMes();
+      usarArquivos(lista.map(function (a) { return { caminho: a.caminho, obter: function () { return Promise.resolve(a.dados instanceof Blob ? a.dados : new Blob([a.dados])); } }; }));
+      if ($('#ax1-mes').value) { $('#ax-mes').value = $('#ax1-mes').value; atualizarDicaMes(); }
+      $('#ax1-msg').textContent = '✔ Pasta enviada para a Parte 2.';
+      var alvo = $('#ax-pasta'); if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
   }
 
   window.AuditoriaXMLTela = {

@@ -58,6 +58,10 @@ A configuração é feita uma vez, em **Configurações → ID do cliente**: um 
 
 ### Auditoria XML
 
+**Parte 1 – Montar a pasta do mês.** A pessoa baixa no CEMIG Atende (acesso da cooperativa → instalação do gerador no topo → Mini / Micro Geração Distribuída → Consulta Saldo GD) o arquivo de cada gerador e coloca aqui, sem descompactar nem renomear, junto com a lista de geradores (planilha com *Número instalação* e *Gerador*, salva em `dados/auditoria-xml/geradores.json` para as próximas vezes). A plataforma reconhece o gerador pela instalação escrita no Relatório GD, mostra quem falta baixar e monta a pasta *Auditoria XML - MÊS ANO / instalação - nome / relatório / (zip + XMLs do dia)*: salva direto no computador (Chrome/Edge), baixa em zip ou envia para a Parte 2. Lógica em `assets/auditoria-xml-pasta.js`.
+
+**Parte 2 – Auditoria:**
+
 - **Para que serve:** conferir se os contratos *sem fatura* do mês receberam injeção de energia nos XMLs da CEMIG.
 - **Mês:** vale sempre o **período de uso** do Relatório GD: o mês de referência e o seguinte (ex.: OUT/2026 → usos 2026/10 e 2026/11). O mês é lido do nome da planilha ou da pasta, e dá para trocar.
 - **Linhas auditadas:** as que têm "Contrato sem faturas" na coluna *Mês de referência* (dá para desmarcar e auditar todas). A busca é pela *Instalação*; sem instalação, pela *UC*. Procura em todos os geradores da pasta.
