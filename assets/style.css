@@ -217,3 +217,8 @@ td.quebra { white-space: normal; min-width: 220px; }
 .ax-ajuda li { margin: 4px 0; }
 .ax-leg-ajuda { list-style: none; padding-left: 0 !important; }
 .ax-pre { background: #f6f8fa; border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; font-size: .8rem; overflow-x: auto; margin: 6px 0; line-height: 1.45; }
+.ax-simples { margin: 8px 0 6px; padding-left: 22px; }
+.ax-simples li { margin: 6px 0; font-size: .95rem; color: var(--texto); }
+.ax-simples-fim { margin: 8px 0 4px; font-size: .92rem; color: var(--texto-2); }
+.ax-completa { margin-top: 10px; border-top: 1px solid var(--borda); padding-top: 10px; }
+.ax-completa > summary { cursor: pointer; color: var(--azul); font-weight: 600; font-size: .92rem; }

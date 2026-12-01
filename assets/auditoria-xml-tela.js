@@ -29,7 +29,16 @@
   function q(cor) { return '<span class="ax-q" style="background:' + CORES[cor] + ';display:inline-block;vertical-align:middle;margin-right:6px"></span>'; }
   var AJUDA =
     '<div class="card ax-ajuda">' +
-      '<details open><summary><b>📘 Como usar a Auditoria XML – leia antes de começar</b> <span class="dica" style="margin:0">(clique para fechar ou abrir)</span></summary>' +
+      '<div class="card-titulo"><span class="selo">?</span><h3>Como fazer a auditoria</h3></div>' +
+      '<ol class="ax-simples">' +
+        '<li><b>Coloque a planilha de Contratos Pendentes do mês</b> (link do Google ou arquivo do Excel).</li>' +
+        '<li><b>Confira o nome e o mês</b> que aparecem. Se a planilha não tiver nome, escreva um (ex.: Contratos Pendentes OUT 2026).</li>' +
+        '<li><b>Escolha a pasta do mês com os XMLs da CEMIG</b> (ex.: "Auditoria XML - OUT 2026").</li>' +
+        '<li><b>Clique em Gerar auditoria.</b></li>' +
+      '</ol>' +
+      '<p class="ax-simples-fim">Pronto: a plataforma confere se cada cliente sem fatura recebeu energia no mês e no mês seguinte, pinta cada um com uma cor ' +
+        q('verde') + q('azul') + q('amarelo') + q('vermelho') + 'e gera um <b>Excel</b> para baixar (também dá para criar no Google). Ele fica salvo em <b>Auditorias salvas</b>, lá embaixo.</p>' +
+      '<details class="ax-completa"><summary>Ver explicação completa</summary>' +
 
       '<h4>Para que serve</h4>' +
       '<p>Os contratos que aparecem como <b>"Contrato sem faturas"</b> na planilha de Contratos Pendentes do mês podem ter recebido injeção de energia mesmo sem fatura gerada na plataforma. ' +
@@ -110,10 +119,7 @@
     el.innerHTML = AJUDA +
       '<div class="card" style="margin-top:14px">' +
         '<div class="card-titulo"><span class="selo">X</span><h2>Auditoria XML – injeção de energia CEMIG</h2></div>' +
-        '<p class="ajuda">Confere, para cada contrato <b>sem fatura</b> da planilha de Contratos Pendentes do mês, se a instalação recebeu injeção nos XMLs da CEMIG. ' +
-        'Vale sempre o <b>período de uso</b> do Relatório GD: o <b>mês de referência</b> e o <b>mês seguinte</b> (ex.: OUT/2026 → usos 2026/10 e 2026/11). ' +
-        'A plataforma procura em todos os geradores da pasta: no <b>XML grande</b> (Relatório GD, dentro do zip) e nos <b>XMLs pequenos</b> (faturas de cada dia). ' +
-        'Os XMLs são lidos aqui no navegador, sem sair do computador. Funciona no <b>Chrome</b> ou no <b>Edge</b>.</p>' +
+        '<p class="ajuda">Siga os 4 passos. Use o <b>Chrome</b> ou o <b>Edge</b>.</p>' +
         '<div class="ax-passos">' +
           '<div class="ax-passo"><div class="ax-num">1</div><div class="ax-corpo"><b>Planilha de Contratos Pendentes do mês</b>' +
             '<div class="segmentado" id="ax-modo" style="margin:6px 0"><button type="button" data-m="link" class="ativo">Link do Google Planilhas</button><button type="button" data-m="arquivo">Arquivo do Excel</button></div>' +
