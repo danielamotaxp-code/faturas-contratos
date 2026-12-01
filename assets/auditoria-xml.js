@@ -48,6 +48,13 @@
     var n = Number(s);
     return isNaN(n) ? 0 : n;
   }
+  /** Números das faturas (XMLs pequenos) vêm no formato brasileiro: ponto = milhar, vírgula = decimal ("1.125" = 1125; "-701,57"). */
+  function numBR(v) {
+    var t = String(v == null ? '' : v).trim();
+    if (!t) return 0;
+    var n = Number(t.replace(/\./g, '').replace(',', '.'));
+    return isNaN(n) ? 0 : n;
+  }
   function r2(n) { return Math.round(n * 100) / 100; }
   function br(n) { return Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function norm(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
@@ -83,9 +90,9 @@
       var f = m[1], inst = tag(f, 'DGV_INSTALACAO'), uc = digitos(tag(f, 'DGV_NUMERO_UC'));
       if (quer && !quer(inst, uc)) continue;
       var kwh = 0, rs = 0, ri = /<DGV_TEXTO_ITEM>([^<]*)<\/DGV_TEXTO_ITEM><DGV_QUANT>([^<]*)<\/DGV_QUANT><DGV_PRECO>[^<]*<\/DGV_PRECO><DGV_VALOR>([^<]*)</g, it;
-      while ((it = ri.exec(f))) if (/compensada/i.test(it[1])) { kwh += num(it[2]); rs += num(it[3]); }
+      while ((it = ri.exec(f))) if (/compensada/i.test(it[1])) { kwh += numBR(it[2]); rs += numBR(it[3]); }
       out.push({ inst: inst, uc: uc, mes: tag(f, 'DGV_MES_CONTA'), venc: tag(f, 'DGV_DT_VENC'), emis: tag(f, 'DGV_EMISSAO'),
-        tot: num(tag(f, 'DGV_TOTAL_FINAL')), nf: tag(f, 'DGV_NOTA_FISCAL'), kwh: r2(kwh), rs: r2(Math.abs(rs)) });
+        tot: numBR(tag(f, 'DGV_TOTAL_FINAL')), nf: tag(f, 'DGV_NOTA_FISCAL'), kwh: r2(kwh), rs: r2(Math.abs(rs)) });
     }
     return out;
   }
@@ -243,7 +250,7 @@
   function celulaOriginal(v) {
     if (v instanceof Date) return { t: 'd', v: v, z: 'dd/mm/yyyy' };
     if (typeof v === 'number') return Number.isInteger(v) && Math.abs(v) >= 1e10 ? { t: 's', v: String(v) } : { t: 'n', v: v };
-    return { t: 's', v: v == null ? '' : String(v) };
+    return { t: 's', v: v == null ? '' : String(v).replace(/\r\n?/g, '\n') };
   }
 
   function gerarExcel(res, X) {
