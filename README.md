@@ -58,7 +58,7 @@ A configuração é feita uma vez, em **Configurações → ID do cliente**: um 
 
 ### Auditoria XML
 
-**Parte 1 – Montar a pasta do mês.** A pessoa baixa no CEMIG Atende (acesso da cooperativa → instalação do gerador no topo → Mini / Micro Geração Distribuída → Consulta Saldo GD) o arquivo de cada gerador e coloca aqui, sem descompactar nem renomear, junto com a lista de geradores (planilha com *Número instalação* e *Gerador*, salva em `dados/auditoria-xml/geradores.json` para as próximas vezes). A plataforma reconhece o gerador pela instalação escrita no Relatório GD, mostra quem falta baixar e monta a pasta *Auditoria XML - MÊS ANO / instalação - nome / relatório / (zip + XMLs do dia)*: salva direto no computador (Chrome/Edge), baixa em zip ou envia para a Parte 2. Lógica em `assets/auditoria-xml-pasta.js`.
+**Parte 1 – Montar a pasta do mês.** A pessoa baixa no CEMIG Atende (acesso da cooperativa → instalação do gerador no topo → Mini / Micro Geração Distribuída → Consulta Saldo GD) o arquivo de cada gerador e coloca aqui, sem descompactar nem renomear, junto com a lista de geradores (planilha com *Número instalação* e *Gerador*, salva em `dados/auditoria-xml/geradores.json` para as próximas vezes). A plataforma reconhece o gerador pela instalação escrita no Relatório GD, mostra quem falta baixar e monta a pasta *Auditoria XML - MÊS ANO / instalação - nome / relatório / (zip + XMLs do dia)*: salva direto no computador (Chrome/Edge) ou envia para a Parte 2. Lógica em `assets/auditoria-xml-pasta.js`.
 
 **Parte 2 – Auditoria:**
 
