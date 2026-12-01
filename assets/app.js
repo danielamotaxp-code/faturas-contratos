@@ -167,6 +167,7 @@
       $$('.abas button').forEach(function (x) { x.classList.toggle('ativa', x === b); });
       $$('.painel').forEach(function (p) { p.hidden = p.dataset.painel !== b.dataset.aba; });
       if (b.dataset.aba === 'progresso' && !estado.progresso) carregarProgresso();
+      if (b.dataset.aba === 'auditoria-xml' && window.AuditoriaXMLTela) window.AuditoriaXMLTela.abrir();
     });
   });
 
@@ -1628,6 +1629,13 @@
   montarPainel('faturas');
   montarPainel('contratos');
   var tk = ler('ww_token');
+  /* ---------- ponte para a aba Auditoria XML (assets/auditoria-xml-tela.js) ---------- */
+  window.FaturasApp = {
+    repo: function () { return estado.repo; }, nome: function () { return estado.nome; },
+    chaveGoogle: function () { return estado.chaveGoogle; }, clientIdGoogle: function () { return estado.clientIdGoogle; },
+    baixarBytes: baixarBytes, avisar: avisar
+  };
+
   if (window.PLAT) entrar(window.PLAT.token, window.PLAT.usuario.nome); // dentro do portal: usa o login de lá
   else if (location.hash === '#configurar') { mostrar('tela-config'); } // acesso da administradora (não aparece no site)
   else if (tk) entrar(tk, ler('ww_nome') || ''); else iniciarLogin('');

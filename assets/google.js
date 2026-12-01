@@ -224,9 +224,29 @@
         .then(function () { return { id: p.spreadsheetId, link: 'https://docs.google.com/spreadsheets/d/' + p.spreadsheetId + '/edit', titulo: titulo, primeira: p.sheets && p.sheets[0] && p.sheets[0].properties.sheetId }; });
     });
   }
+  /**
+   * Envia um Excel (.xlsx) para o Google Drive de quem está conectado, convertido em planilha do Google.
+   * A planilha fica só com essa pessoa (ela compartilha com quem quiser pelo próprio Google).
+   */
+  function enviarExcelComoPlanilha(bytes, nome) {
+    if (!conectado()) return Promise.reject(new Error('Conecte o Google (botão "Entrar com Google") para criar a planilha.'));
+    var b = 'auditoriaxml' + Date.now(), tok = propria() ? sessao.token : tokenDoPortal();
+    var corpo = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+      JSON.stringify({ name: nome, mimeType: 'application/vnd.google-apps.spreadsheet' }) + '\r\n--' + b +
+      '\r\nContent-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\r\n\r\n', bytes, '\r\n--' + b + '--\r\n']);
+    return fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'multipart/related; boundary=' + b }, body: corpo
+    }).then(function (r) {
+      if (r.status === 403) return r.json().catch(function () { return {}; }).then(function (j) {
+        throw new Error('O Google não deixou criar a planilha' + (j.error && j.error.message ? ' (' + j.error.message + ')' : '') + '. Conecte o Google pelo portal e tente de novo.');
+      });
+      return r.ok ? r.json() : erroGoogle(r, true);
+    }).then(function (f) { return { id: f.id, link: 'https://docs.google.com/spreadsheets/d/' + f.id + '/edit' }; });
+  }
+
   var api = {
     planilha: function (id) { return metadados(id); },
     ler: function (id, intervalo) { return chamar(API + id + '/values/' + encodeURIComponent(intervalo) + '?valueRenderOption=FORMATTED_VALUE', {}).then(function (v) { return v.values || []; }); }, lerPlanilha: lerPlanilha, coresAba: coresAba, idDoLink: idDoLink, entrar: entrar, sair: sair, conectado: conectado,
-    pintarAba: pintarAba, escreverAba: escreverAba, criarPlanilha: criarPlanilha, filtrarAbas: filtrarAbas, gravarIntervalos: gravarIntervalos, aspas: aspas, lote: lote, corRGB: corRGB };
+    pintarAba: pintarAba, escreverAba: escreverAba, criarPlanilha: criarPlanilha, enviarExcelComoPlanilha: enviarExcelComoPlanilha, filtrarAbas: filtrarAbas, gravarIntervalos: gravarIntervalos, aspas: aspas, lote: lote, corRGB: corRGB };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Google = api;
 })(this);

@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WattWise · Faturas e Contratos</title>
-  <link rel="stylesheet" href="assets/style.css?v=202611211930">
+  <link rel="stylesheet" href="assets/style.css?v=202612011500">
   <link rel="stylesheet" href="assets/embutido.css?v=2">
 <style>
   /* Faturas e Contratos normal: sem a aba das planilhas de ouvidorias (ela fica em Ouvidorias Cemig) */
@@ -65,6 +65,7 @@
       <button role="tab" data-aba="faturas" class="ativa">Faturas Pendentes</button>
       <button role="tab" data-aba="contratos">Contratos sem Faturas</button>
       <button role="tab" data-aba="progresso">Progresso</button>
+      <button role="tab" data-aba="auditoria-xml">Auditoria XML</button>
       <button role="tab" data-aba="ouvidorias" class="so-planilhas-ouv">Planilhas das ouvidorias</button>
     </nav>
 
@@ -142,6 +143,9 @@
         <div id="ouv-listas" style="margin-top:14px"><p class="vazio">Carregando…</p></div>
       </section>
 
+      <!-- ABA: Auditoria XML (injeção de energia nos XMLs da CEMIG) -->
+      <section class="painel" data-painel="auditoria-xml" hidden></section>
+
       <!-- ABA 3 -->
       <section class="painel" data-painel="progresso" hidden>
         <div class="card">
@@ -167,14 +171,17 @@
   <div id="tooltip" class="tooltip" hidden></div>
   <div id="aviso" class="aviso" role="status" hidden></div>
   <script src="assets/vendor/cpexcel.js?v=202611181545"></script>
-  <script src="assets/vendor/xlsx.bundle.js?v=202611181545"></script>
+  <script src="assets/vendor/xlsx.bundle.js?v=202612011500"></script>
   <script src="assets/regras.js?v=202611181545"></script>
   <script src="assets/planilhas.js?v=202611181545"></script>
   <script src="assets/armazenamento.js?v=202611251450"></script>
   <script src="assets/auditada.js?v=202611181545"></script>
-  <script src="assets/google.js?v=202611211900"></script>
+  <script src="assets/google.js?v=202612011500"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="/central-atendimento/kit/acompanhamento.js?v=202611251305"></script>
-  <script src="assets/app.js?v=202611251430"></script>
+  <script src="assets/vendor/jszip.min.js?v=3.10.2"></script>
+  <script src="assets/auditoria-xml.js?v=202612011500"></script>
+  <script src="assets/auditoria-xml-tela.js?v=202612011500"></script>
+  <script src="assets/app.js?v=202612011500"></script>
 </body>
 </html>

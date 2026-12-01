@@ -31,7 +31,7 @@
   function rotLongo(chave) { var p = chave.split('-'); return NOMES[Number(p[1]) - 1] + ' de ' + p[0]; }
   /** Mês escrito no nome de um arquivo/planilha: "… OUT 2026", "out/26", "10-2026". */
   function mesDoTexto(t) {
-    var s = String(t || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    var s = String(t || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/_/g, ' ');
     var m = /\b(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*[\s._\/-]*(20\d{2}|\d{2})\b/.exec(s);
     if (m) return (m[2].length === 2 ? '20' + m[2] : m[2]) + '-' + ('0' + (ABREV.indexOf(m[1]) + 1)).slice(-2);
     m = /\b(0?[1-9]|1[0-2])[\s._\/-](20\d{2})\b/.exec(s);

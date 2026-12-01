@@ -40,6 +40,7 @@ A configuração é feita uma vez, em **Configurações → ID do cliente**: um 
 | **Faturas Pendentes** | Arquivo da planilha mensal de faturas (ex.: *Clientes Não Faturados – OUT 2026.xlsx*), com abas *Semana 1*, *Semana 2*… | **Faturas Pendentes – Outubro 2026 – Semana N.xlsx**, com todas as semanas. Instalações com fatura do mês ficam com todas as linhas em **azul** e as que ainda não têm ficam em **branco**. Inclui as abas *Resumo* e *Pendentes – Semana N*. |
 | **Contratos sem Faturas** | Arquivo com as abas *Contratos – Semana N* e *Faturas – Semana N* (gateway) | **Contratos sem Faturas – Outubro 2026 – Semana N.xlsx**, só com os contratos vinculados que não têm fatura. Tem uma aba por semana e a aba *Resumo*. |
 | **Progresso** | Histórico de todas as conferências | Números por semana e por mês (sem fatura, resolvidos, novos, que continuam e cobertura) e a lista de clientes recorrentes sem fatura, que pode ser baixada. |
+| **Auditoria XML** | Planilha de Contratos Pendentes do mês (link ou Excel) + pasta do mês com os XMLs da CEMIG (uma pasta por gerador: zip com o Relatório GD + XMLs das faturas de cada dia) | **Auditoria XML - Contratos Pendentes MÊS AAAA.xlsx** com as abas *Resumo XML*, *Legenda* e *Faturas não geradas* (classificação por cor, justificativa, recebimento no mês de referência e no seguinte, histórico por período de uso, pasta e arquivo de cada XML, dados das faturas). Fica salvo na lista do mês e pode virar planilha no Google. |
 
 ## Regras
 
@@ -55,6 +56,16 @@ A configuração é feita uma vez, em **Configurações → ID do cliente**: um 
 - A lista de planilhas é organizada por **mês → Semana 1 a 4 (ou mais)**. Cada semana tem o botão **+ Inserir planilha**, e cada planilha tem o botão **Excluir**, que pede confirmação. Ao excluir um envio, o progresso daquela semana volta para o envio anterior, se houver um.
 - No Google Planilhas, baixe o arquivo em **Arquivo → Fazer download → Microsoft Excel (.xlsx)**, para que todas as abas venham juntas.
 
+### Auditoria XML
+
+- **Para que serve:** conferir se os contratos *sem fatura* do mês receberam injeção de energia nos XMLs da CEMIG.
+- **Mês:** vale sempre o **período de uso** do Relatório GD: o mês de referência e o seguinte (ex.: OUT/2026 → usos 2026/10 e 2026/11). O mês é lido do nome da planilha ou da pasta, e dá para trocar.
+- **Linhas auditadas:** as que têm "Contrato sem faturas" na coluna *Mês de referência* (dá para desmarcar e auditar todas). A busca é pela *Instalação*; sem instalação, pela *UC*. Procura em todos os geradores da pasta.
+- **Pasta:** escolhida no Chrome/Edge; os XMLs são lidos no navegador e não são enviados para lugar nenhum. A plataforma lê o zip do Relatório GD (XML grande) e os XMLs `_AAAAMMDD.xml` (XMLs pequenos) de cada gerador.
+- **Classificação:** 1 verde (teve no mês e no seguinte) · 2 azul (não teve no mês, teve no seguinte) · 3 amarelo (não teve nos dois, mas aparece no rateio em outros meses — entrou depois, teve antes e parou, recebimento zero ou teve no mês e não no seguinte) · 4 vermelho (não aparece em nenhum mês).
+- **Guardado em** `faturas-contratos-acessos/dados/auditoria-xml/` (`indice.json` + o Excel de cada auditoria, por mês). **Criar planilha no Google** envia o Excel para o Drive de quem está conectado (a planilha fica só com essa pessoa).
+- Arquivos: `assets/auditoria-xml.js` (regras e Excel) e `assets/auditoria-xml-tela.js` (tela).
+
 ## Onde fica cada coisa
 
 | Repositório | Visibilidade | Conteúdo |
@@ -68,7 +79,7 @@ A configuração é feita uma vez, em **Configurações → ID do cliente**: um 
 - `assets/planilhas.js`: lê o arquivo enviado e gera o .xlsx com as cores.
 - `assets/armazenamento.js`: grava e lê os arquivos no repositório privado e cuida do cofre de acesso.
 - `assets/app.js`: as telas.
-- `assets/vendor/`: biblioteca de planilhas [xlsx-js-style](https://github.com/gitbrent/xlsx-js-style), licença Apache 2.0.
+- `assets/vendor/`: biblioteca de planilhas [xlsx-js-style](https://github.com/gitbrent/xlsx-js-style), licença Apache 2.0, e [JSZip](https://stuk.github.io/jszip/) (leitura do zip na Auditoria XML), licença MIT.
 
 ## Acesso
 

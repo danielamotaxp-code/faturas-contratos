@@ -1,0 +1,350 @@
+/**
+ * Auditoria XML — tela da aba (Faturas e Contratos).
+ * Usa window.AuditoriaXML (lógica), window.FaturasApp (login, repositório, avisos), window.Google, window.JSZip e window.XLSX.
+ *
+ * Dados no repositório privado faturas-contratos-acessos:
+ *   dados/auditoria-xml/indice.json                 lista das auditorias (mês, quem, quando, contagens, link do Google)
+ *   dados/auditoria-xml/AAAA-MM/<id> - <nome>.xlsx   o Excel gerado
+ */
+(function () {
+  'use strict';
+
+  var AX = window.AuditoriaXML, APP = function () { return window.FaturasApp; };
+  var IDX = 'dados/auditoria-xml/indice.json', PASTA = 'dados/auditoria-xml/';
+  var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  var est = { plan: null, planNome: '', planLink: '', arquivos: null, pastaNome: '', gerando: false, ultimo: null, lista: null, montado: false, modo: 'link' };
+
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function n(v) { return Number(v || 0).toLocaleString('pt-BR'); }
+  function hoje() { return new Date(); }
+  function mesPadrao() { var d = hoje(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function carimbo(d) { var p = function (x) { return ('0' + x).slice(-2); }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()); }
+  function dataHora(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function seguro(nome) { return String(nome).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ._-]+/g, '').replace(/\s+/g, ' ').trim(); }
+  function esperar() { return new Promise(function (ok) { setTimeout(ok, 20); }); }
+  var CORES = { verde: '#C6EFCE', azul: '#BDD7EE', amarelo: '#FFEB9C', vermelho: '#FFC7CE' };
+
+  /* ---------------- montagem ---------------- */
+  function montar() {
+    var el = $('[data-painel="auditoria-xml"]');
+    el.innerHTML =
+      '<div class="card">' +
+        '<div class="card-titulo"><span class="selo">X</span><h2>Auditoria XML – injeção de energia CEMIG</h2></div>' +
+        '<p class="ajuda">Confere, para cada contrato <b>sem fatura</b> da planilha de Contratos Pendentes do mês, se a instalação recebeu injeção nos XMLs da CEMIG. ' +
+        'Vale sempre o <b>período de uso</b> do Relatório GD: o <b>mês de referência</b> e o <b>mês seguinte</b> (ex.: OUT/2026 → usos 2026/10 e 2026/11). ' +
+        'A plataforma procura em todos os geradores da pasta: no <b>XML grande</b> (Relatório GD, dentro do zip) e nos <b>XMLs pequenos</b> (faturas de cada dia). ' +
+        'Os XMLs são lidos aqui no navegador, sem sair do computador. Funciona no <b>Chrome</b> ou no <b>Edge</b>.</p>' +
+        '<div class="ax-passos">' +
+          '<div class="ax-passo"><div class="ax-num">1</div><div class="ax-corpo"><b>Mês de referência</b>' +
+            '<div class="filtros"><input type="month" id="ax-mes" class="campo" style="width:auto"><span class="dica" id="ax-mes-dica" style="margin:0"></span></div></div></div>' +
+          '<div class="ax-passo"><div class="ax-num">2</div><div class="ax-corpo"><b>Planilha de Contratos Pendentes do mês</b>' +
+            '<div class="segmentado" id="ax-modo" style="margin:6px 0"><button type="button" data-m="link" class="ativo">Link do Google Planilhas</button><button type="button" data-m="arquivo">Arquivo do Excel</button></div>' +
+            '<div class="filtros" id="ax-linha-link"><input type="url" id="ax-link" class="campo campo-link" placeholder="Link da planilha (Google Planilhas)"><button class="btn" type="button" id="ax-ler-link">Ler planilha</button></div>' +
+            '<div class="filtros" id="ax-linha-arq" hidden><input type="file" id="ax-arquivo" accept=".xlsx,.xls"></div>' +
+            '<label class="ax-check"><input type="checkbox" id="ax-so-sem" checked> Auditar só as linhas <b>"Contrato sem faturas"</b> (coluna Mês de referência)</label>' +
+            '<div id="ax-plan-info" class="dica"></div></div></div>' +
+          '<div class="ax-passo"><div class="ax-num">3</div><div class="ax-corpo"><b>Pasta dos XMLs do mês</b> <span class="dica" style="margin:0">(ex.: "Auditoria XML - OUT 2026", com uma pasta para cada gerador)</span>' +
+            '<div class="filtros" style="margin-top:6px"><button class="btn" type="button" id="ax-pasta">📁 Escolher pasta</button><span class="dica" id="ax-pasta-nome" style="margin:0"></span></div>' +
+            '<input type="file" id="ax-pasta-input" webkitdirectory directory multiple hidden>' +
+            '<div id="ax-pasta-info"></div></div></div>' +
+          '<div class="ax-passo"><div class="ax-num">4</div><div class="ax-corpo">' +
+            '<div class="filtros"><button class="btn btn-primario" type="button" id="ax-gerar" disabled>Gerar auditoria</button><span class="dica" id="ax-progresso" style="margin:0"></span></div></div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="ax-resultado"></div>' +
+      '<div class="card" style="margin-top:14px"><div class="card-titulo"><span class="selo">≡</span><h3>Auditorias salvas</h3></div>' +
+        '<p class="ajuda">Cada auditoria gerada fica guardada aqui, por mês de referência, para baixar de novo ou abrir no Google.</p>' +
+        '<div id="ax-lista"><p class="vazio">Carregando…</p></div></div>';
+
+    $('#ax-mes').value = mesPadrao(); atualizarDicaMes();
+    $('#ax-mes').addEventListener('change', function () { atualizarDicaMes(); renderResultadoVazio(); });
+    Array.prototype.forEach.call(document.querySelectorAll('#ax-modo button'), function (b) {
+      b.addEventListener('click', function () {
+        est.modo = b.dataset.m;
+        Array.prototype.forEach.call(document.querySelectorAll('#ax-modo button'), function (x) { x.classList.toggle('ativo', x === b); });
+        $('#ax-linha-link').hidden = est.modo !== 'link'; $('#ax-linha-arq').hidden = est.modo !== 'arquivo';
+      });
+    });
+    $('#ax-ler-link').addEventListener('click', lerLink);
+    $('#ax-arquivo').addEventListener('change', lerArquivo);
+    $('#ax-so-sem').addEventListener('change', mostrarPlanInfo);
+    $('#ax-pasta').addEventListener('click', escolherPasta);
+    $('#ax-pasta-input').addEventListener('change', function () { usarListaInput(this.files); });
+    $('#ax-gerar').addEventListener('click', gerar);
+    est.montado = true;
+  }
+
+  function atualizarDicaMes() {
+    var m = $('#ax-mes').value; if (!m) { $('#ax-mes-dica').textContent = ''; return; }
+    $('#ax-mes-dica').textContent = 'Confere os usos ' + AX.usoDe(m) + ' (' + AX.rotCurto(m) + ') e ' + AX.usoDe(AX.proximoMes(m)) + ' (' + AX.rotCurto(AX.proximoMes(m)) + ').';
+  }
+  function podeGerar() { $('#ax-gerar').disabled = !(est.plan && est.arquivos && est.arquivos.length && $('#ax-mes').value) || est.gerando; }
+
+  /* ---------------- planilha ---------------- */
+  function escolherAba(abas) { // { nome: matriz } -> melhor interpretação
+    var melhor = null;
+    Object.keys(abas).forEach(function (nome) {
+      var p = AX.interpretarPlanilha(abas[nome]); if (!p) return;
+      var pontos = p.linhas.length + (p.idx.mesRef >= 0 ? 1e6 : 0);
+      if (!melhor || pontos > melhor.pontos) melhor = { nome: nome, plan: p, pontos: pontos };
+    });
+    return melhor;
+  }
+  function prepararPlan(p) {
+    var R = window.Regras, cd = -1;
+    p.cab.forEach(function (h, c) { if (cd < 0 && /cpf|cnpj/i.test(h)) cd = c; });
+    if (cd >= 0 && R && R.corrigirDocumento) p.linhas.forEach(function (l) { if (l[cd] !== '') l[cd] = R.corrigirDocumento(l[cd]); });
+    return p;
+  }
+  function usarPlanilha(melhor, nome, link) {
+    if (!melhor) { est.plan = null; $('#ax-plan-info').innerHTML = '<span class="erro">Não encontrei uma aba com a coluna <b>Instalação</b> nessa planilha.</span>'; podeGerar(); return; }
+    est.plan = prepararPlan(melhor.plan); est.planNome = nome; est.planLink = link || ''; est.planAba = melhor.nome;
+    var m = AX.mesDoTexto(nome); if (m) { $('#ax-mes').value = m; atualizarDicaMes(); }
+    mostrarPlanInfo(); podeGerar();
+  }
+  function mostrarPlanInfo() {
+    var p = est.plan; if (!p) return;
+    var sem = p.linhas.filter(function (l) { return AX.eSemFatura(p, l); }).length, so = $('#ax-so-sem').checked;
+    var aviso = p.idx.mesRef < 0 ? ' <span class="erro">A planilha não tem a coluna "Mês de referência": todas as linhas serão auditadas.</span>' : '';
+    $('#ax-plan-info').innerHTML = '✔ <b>' + esc(est.planNome) + '</b> (aba ' + esc(est.planAba) + '): ' + n(p.linhas.length) + ' linhas, ' +
+      n(sem) + ' com "Contrato sem faturas". Serão auditadas <b>' + n(so && p.idx.mesRef >= 0 ? sem : p.linhas.length) + '</b>.' + aviso;
+  }
+  function lerLink() {
+    var link = $('#ax-link').value.trim(), btn = $('#ax-ler-link'), app = APP();
+    if (!link) { $('#ax-plan-info').innerHTML = '<span class="erro">Cole o link da planilha.</span>'; return; }
+    btn.disabled = true; $('#ax-plan-info').textContent = 'Lendo a planilha…';
+    window.Google.lerPlanilha(link, app.chaveGoogle()).then(function (g) { usarPlanilha(escolherAba(g.abas), g.titulo, g.link); })
+      .catch(function (e) { $('#ax-plan-info').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; })
+      .then(function () { btn.disabled = false; });
+  }
+  function lerArquivo() {
+    var f = this.files[0]; if (!f) return;
+    $('#ax-plan-info').textContent = 'Lendo o arquivo…';
+    f.arrayBuffer().then(function (buf) {
+      var wb = window.XLSX.read(buf, { type: 'array', cellDates: true }), abas = {};
+      wb.SheetNames.forEach(function (nm) { abas[nm] = window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); });
+      usarPlanilha(escolherAba(abas), f.name.replace(/\.[^.]+$/, ''), '');
+    }).catch(function (e) { $('#ax-plan-info').innerHTML = '<span class="erro">Não consegui ler o arquivo: ' + esc(e.message) + '</span>'; });
+  }
+
+  /* ---------------- pasta ---------------- */
+  function escolherPasta() {
+    if (!window.showDirectoryPicker) { $('#ax-pasta-input').click(); return; }
+    window.showDirectoryPicker({ id: 'auditoria-xml', mode: 'read' }).then(function (h) {
+      est.pastaNome = h.name; $('#ax-pasta-nome').textContent = 'Lendo a lista de arquivos…';
+      var lista = [];
+      function andar(dir, prefixo, prof) {
+        var it = dir.values(), proximos = [];
+        function passo() {
+          return it.next().then(function (r) {
+            if (r.done) return Promise.all(proximos);
+            var e = r.value;
+            if (e.kind === 'file') { if (/\.(zip|xml)$/i.test(e.name)) lista.push({ caminho: prefixo + e.name, obter: function () { return e.getFile(); } }); }
+            else if (prof < 5) proximos.push(andar(e, prefixo + e.name + '/', prof + 1));
+            return passo();
+          });
+        }
+        return passo();
+      }
+      return andar(h, '', 0).then(function () { usarArquivos(lista); });
+    }).catch(function (e) { if (e && e.name === 'AbortError') return; $('#ax-pasta-nome').textContent = 'Não consegui abrir a pasta: ' + (e && e.message || e); });
+  }
+  function usarListaInput(files) {
+    var lista = [];
+    Array.prototype.forEach.call(files || [], function (f) {
+      var p = (f.webkitRelativePath || f.name).split('/'); if (!est.pastaNome && p.length > 1) est.pastaNome = p[0];
+      if (/\.(zip|xml)$/i.test(f.name)) lista.push({ caminho: p.slice(1).join('/') || f.name, obter: function () { return Promise.resolve(f); } });
+    });
+    usarArquivos(lista);
+  }
+  function usarArquivos(lista) {
+    var grupos = {};
+    lista.forEach(function (a) {
+      var p = a.caminho.split('/'), nome = p[p.length - 1];
+      a.rel = p.length >= 2 ? p[p.length - 2] : est.pastaNome;
+      a.ger = p.length >= 3 ? p[p.length - 3] : (p.length === 2 ? est.pastaNome : est.pastaNome);
+      a.nome = nome; a.zip = /\.zip$/i.test(nome);
+      var k = a.ger + '\\' + a.rel; (grupos[k] = grupos[k] || { ger: a.ger, rel: a.rel, zips: 0, xmls: 0 }); grupos[k][a.zip ? 'zips' : 'xmls']++;
+    });
+    est.arquivos = lista; est.grupos = grupos;
+    var ks = Object.keys(grupos).sort();
+    var mes = AX.mesDoTexto(est.pastaNome);
+    if (mes && !est.plan) { $('#ax-mes').value = mes; atualizarDicaMes(); }
+    $('#ax-pasta-nome').innerHTML = '<b>' + esc(est.pastaNome) + '</b>: ' + n(lista.length) + ' arquivos em ' + ks.length + ' pasta(s) de gerador.' +
+      (mes && mes !== $('#ax-mes').value ? ' <span class="erro">O nome da pasta indica ' + AX.rotCurto(mes) + ', e o mês escolhido é ' + AX.rotCurto($('#ax-mes').value) + '.</span>' : '');
+    $('#ax-pasta-info').innerHTML = ks.length ? '<div class="tabela-wrap"><table class="tabela ax-tab"><thead><tr><th>Gerador</th><th>Relatório</th><th>XML grande (zip)</th><th>XMLs pequenos</th></tr></thead><tbody>' +
+      ks.map(function (k) { var g = grupos[k]; return '<tr><td>' + esc(g.ger) + '</td><td>' + esc(g.rel) + '</td><td>' + (g.zips ? '✔ ' + g.zips : '<span class="erro">falta o zip</span>') + '</td><td>' + n(g.xmls) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' : '<p class="erro">Não encontrei arquivos .zip ou .xml nessa pasta.</p>';
+    podeGerar();
+  }
+
+  /* ---------------- gerar ---------------- */
+  function progresso(t) { $('#ax-progresso').textContent = t; }
+  function gerar() {
+    var mes = $('#ax-mes').value, p = est.plan, so = $('#ax-so-sem').checked, app = APP();
+    if (!window.JSZip) { progresso('Não consegui carregar o leitor de zip. Recarregue a página.'); return; }
+    est.gerando = true; podeGerar(); $('#ax-resultado').innerHTML = '';
+    var insts = {}, ucs = {};
+    p.linhas.forEach(function (l) {
+      if (so && !AX.eSemFatura(p, l)) return;
+      var i = AX.digitos(p.idx.inst >= 0 ? l[p.idx.inst] : ''); if (i) insts[i] = 1;
+      else { var u = AX.digitos(p.idx.uc >= 0 ? l[p.idx.uc] : ''); if (u) ucs[u] = 1; }
+    });
+    var quer = function (i, u) { return insts[i] || ucs[u]; };
+    var dados = { grande: [], pequeno: [] }, avisos = [], lista = est.arquivos.slice().sort(function (a, b) { return a.caminho.localeCompare(b.caminho); }), k = 0;
+    function proximo() {
+      if (k >= lista.length) return Promise.resolve();
+      var a = lista[k++];
+      progresso('Lendo ' + k + ' de ' + lista.length + ': ' + AX.nomeGerador(a.ger) + ' – ' + a.nome);
+      return esperar().then(function () { return a.obter(); }).then(function (f) {
+        if (a.zip) {
+          return window.JSZip.loadAsync(f).then(function (z) {
+            var nomes = Object.keys(z.files).filter(function (x) { return /\.xml$/i.test(x) && !z.files[x].dir; });
+            return nomes.reduce(function (pr, nm) {
+              return pr.then(function () { return z.files[nm].async('string'); }).then(function (t) {
+                var nomeXml = nm.split('/').pop().replace(/Relat.{1,3}rio/, 'Relatório');
+                if (AX.tipoXml(t) === 'grande') dados.grande.push({ ger: a.ger, rel: a.rel, arq: a.nome + ' → ' + nomeXml, linhas: AX.lerRelatorioGD(t, quer) });
+                else if (AX.tipoXml(t) === 'pequeno') dados.pequeno.push({ ger: a.ger, rel: a.rel, arq: a.nome + ' → ' + nomeXml, faturas: AX.lerFaturas(t, quer) });
+              });
+            }, Promise.resolve());
+          });
+        }
+        return f.text().then(function (t) {
+          var tp = AX.tipoXml(t);
+          if (tp === 'pequeno') dados.pequeno.push({ ger: a.ger, rel: a.rel, arq: a.nome, faturas: AX.lerFaturas(t, quer) });
+          else if (tp === 'grande') dados.grande.push({ ger: a.ger, rel: a.rel, arq: a.nome, linhas: AX.lerRelatorioGD(t, quer) });
+          else avisos.push(a.caminho);
+        });
+      }).catch(function (e) { avisos.push(a.caminho + ' (' + e.message + ')'); }).then(proximo);
+    }
+    var res, bytes, nome;
+    proximo().then(function () {
+      if (!dados.grande.length) throw new Error('Não encontrei nenhum XML grande (Relatório GD) na pasta. Confira se os zips dos geradores estão nela.');
+      progresso('Cruzando as instalações…');
+      return esperar();
+    }).then(function () {
+      res = AX.auditar(p, dados, mes, { soSemFatura: so });
+      progresso('Montando o Excel…');
+      return esperar();
+    }).then(function () {
+      bytes = new Uint8Array(AX.gerarExcel(res, window.XLSX)); nome = AX.nomeArquivo(mes);
+      est.ultimo = { res: res, bytes: bytes, nome: nome, avisos: avisos };
+      renderResultado();
+      progresso('Salvando na plataforma…');
+      return salvar(res, bytes, nome);
+    }).then(function (reg) {
+      est.ultimo.reg = reg; renderResultado();
+      progresso('Pronto. Auditoria salva na lista abaixo.'); carregarLista();
+    }).catch(function (e) { progresso(''); $('#ax-resultado').innerHTML = '<div class="card" style="margin-top:14px"><p class="erro">' + esc(e.message) + '</p></div>'; })
+      .then(function () { est.gerando = false; podeGerar(); });
+  }
+
+  function chipsMes(c, mes) {
+    var a = AX.rotCurto(mes).slice(0, 3), b = AX.rotCurto(AX.proximoMes(mes)).slice(0, 3);
+    var rot = { verde: 'teve em ' + a + ' e ' + b, azul: 'não teve em ' + a + ', teve em ' + b, amarelo: 'outros meses', vermelho: 'nenhum mês' };
+    return '<div class="ax-chips">' + ['verde', 'azul', 'amarelo', 'vermelho'].map(function (k) {
+      return '<span class="ax-chip" style="background:' + CORES[k] + '"><b>' + n(c[k]) + '</b> ' + rot[k] + '</span>';
+    }).join('') + '</div>';
+  }
+  function renderResultadoVazio() { if (!est.gerando) $('#ax-resultado').innerHTML = ''; }
+  function renderResultado() {
+    var u = est.ultimo; if (!u) return;
+    var r = u.res, T = r.textos;
+    var sub = Object.keys(r.subAmarelo).sort().map(function (k) { return '<li>' + esc(k) + ': <b>' + n(r.subAmarelo[k]) + '</b></li>'; }).join('');
+    var gers = Object.keys(r.porGerador).sort(function (a, b) { return r.porGerador[b] - r.porGerador[a]; }).map(function (g) { return esc(g) + ' (' + n(r.porGerador[g]) + ')'; }).join(' · ');
+    $('#ax-resultado').innerHTML =
+      '<div class="card" style="margin-top:14px">' +
+        '<div class="card-titulo"><span class="selo">✓</span><h3>' + esc(u.nome) + '</h3></div>' +
+        '<p class="ajuda">' + n(r.auditadas) + ' linhas auditadas · mês de referência ' + AX.rotCurto(r.mes) + ' (usos ' + AX.usoDe(r.mes) + ' e ' + AX.usoDe(AX.proximoMes(r.mes)) + ').</p>' +
+        chipsMes(r.contagem, r.mes) +
+        '<ul class="ax-leg">' + ['verde', 'azul', 'amarelo', 'vermelho'].map(function (k) { return '<li><span class="ax-q" style="background:' + CORES[k] + '"></span>' + esc(T[k].titulo) + '</li>'; }).join('') + '</ul>' +
+        (sub ? '<p class="dica" style="margin-top:6px"><b>Casos do amarelo:</b></p><ul class="ax-sub">' + sub + '</ul>' : '') +
+        (gers ? '<p class="dica"><b>Geradores onde as instalações foram encontradas:</b> ' + gers + '</p>' : '') +
+        (u.avisos.length ? '<details class="dica"><summary>' + u.avisos.length + ' arquivo(s) ignorado(s)</summary><ul>' + u.avisos.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></details>' : '') +
+        '<div class="filtros" style="margin-top:12px"><button class="btn btn-primario" type="button" id="ax-baixar">⬇ Baixar Excel</button>' +
+          (u.reg && u.reg.google ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(u.reg.google.link) + '">Abrir no Google</a>'
+            : '<button class="btn" type="button" id="ax-google"' + (u.reg ? '' : ' disabled') + '>Criar planilha no Google</button>') +
+          '<span class="dica" id="ax-google-msg" style="margin:0"></span></div>' +
+      '</div>';
+    $('#ax-baixar').addEventListener('click', function () { APP().baixarBytes(u.bytes, u.nome, XLSX_MIME); });
+    var g = $('#ax-google'); if (g) g.addEventListener('click', function () { criarGoogle(u.reg, u.bytes, g, $('#ax-google-msg')); });
+  }
+
+  /* ---------------- armazenamento ---------------- */
+  function salvar(res, bytes, nome) {
+    var app = APP(), repo = app.repo(), agora = new Date(), id = carimbo(agora);
+    var caminho = PASTA + res.mes + '/' + id + ' - ' + seguro(nome);
+    var reg = { id: id, mes: res.mes, nome: nome, arquivo: caminho, quando: agora.toISOString(), quem: app.nome(),
+      planilha: { nome: est.planNome, link: est.planLink, aba: est.planAba }, pasta: est.pastaNome,
+      auditadas: res.auditadas, contagem: res.contagem, subAmarelo: res.subAmarelo, porGerador: res.porGerador, pastas: res.pastas };
+    return repo.gravarBytes(caminho, bytes, 'Auditoria XML ' + AX.rotCurto(res.mes) + ' (' + app.nome() + ')').then(function () {
+      return repo.atualizarJSON(IDX, [], function (lista) { lista.push(reg); return lista; }, 'Auditoria XML: índice (' + app.nome() + ')');
+    }).then(function () { return reg; });
+  }
+  function carregarLista() {
+    var repo = APP() && APP().repo(); if (!repo) return;
+    repo.lerJSON(IDX, []).then(function (lista) { est.lista = lista; renderLista(); })
+      .catch(function (e) { $('#ax-lista').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+  }
+  function renderLista() {
+    var lista = (est.lista || []).slice().sort(function (a, b) { return b.mes.localeCompare(a.mes) || b.id.localeCompare(a.id); });
+    if (!lista.length) { $('#ax-lista').innerHTML = '<p class="vazio">Nenhuma auditoria salva ainda.</p>'; return; }
+    var html = '', mesAtual = '';
+    lista.forEach(function (r) {
+      if (r.mes !== mesAtual) { if (mesAtual) html += '</div>'; mesAtual = r.mes; html += '<h4 class="ax-mes-tit">' + esc(AX.rotLongo(r.mes)) + ' <span class="dica" style="margin:0">(usos ' + AX.usoDe(r.mes) + ' e ' + AX.usoDe(AX.proximoMes(r.mes)) + ')</span></h4><div class="ax-itens">'; }
+      html += '<div class="ax-item" data-id="' + esc(r.id) + '"><div class="ax-item-txt"><b>' + esc(r.nome) + '</b><br><span class="dica" style="margin:0">' + esc(dataHora(r.quando)) + ' · ' + esc(r.quem || '') +
+        ' · ' + n(r.auditadas) + ' linhas' + (r.planilha && r.planilha.nome ? ' · planilha: ' + esc(r.planilha.nome) : '') + (r.pasta ? ' · pasta: ' + esc(r.pasta) : '') + '</span>' + chipsMes(r.contagem || {}, r.mes) + '</div>' +
+        '<div class="ax-item-bt"><button class="btn btn-peq" data-acao="baixar">⬇ Baixar</button>' +
+        (r.google ? '<a class="btn btn-peq" target="_blank" rel="noopener" href="' + esc(r.google.link) + '">Abrir no Google</a>' : '<button class="btn btn-peq" data-acao="google">Criar no Google</button>') +
+        '<button class="btn btn-peq btn-perigo" data-acao="excluir">Excluir</button></div></div>';
+    });
+    html += '</div>';
+    $('#ax-lista').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('#ax-lista .ax-item'), function (el) {
+      var reg = lista.filter(function (r) { return r.id === el.dataset.id; })[0];
+      Array.prototype.forEach.call(el.querySelectorAll('[data-acao]'), function (b) {
+        b.addEventListener('click', function () { acaoItem(reg, b.dataset.acao, b); });
+      });
+    });
+  }
+  function bytesDo(reg) {
+    if (est.ultimo && est.ultimo.reg && est.ultimo.reg.id === reg.id) return Promise.resolve(est.ultimo.bytes);
+    return APP().repo().lerBytes(reg.arquivo).then(function (b) { if (!b) throw new Error('O arquivo não foi encontrado na plataforma.'); return b; });
+  }
+  function acaoItem(reg, acao, b) {
+    var app = APP();
+    if (acao === 'baixar') {
+      b.disabled = true;
+      bytesDo(reg).then(function (bytes) { app.baixarBytes(bytes, reg.nome, XLSX_MIME); }).catch(function (e) { app.avisar(e.message); }).then(function () { b.disabled = false; });
+    } else if (acao === 'google') {
+      criarGoogle(reg, null, b, null);
+    } else if (acao === 'excluir') {
+      if (!b.classList.contains('confirmar')) { b.classList.add('confirmar'); b.textContent = 'Confirmar exclusão'; setTimeout(function () { b.classList.remove('confirmar'); b.textContent = 'Excluir'; }, 5000); return; }
+      b.disabled = true; b.textContent = 'Excluindo…';
+      var repo = app.repo();
+      repo.apagar(reg.arquivo, 'Auditoria XML excluída: ' + reg.nome + ' (' + app.nome() + ')').catch(function () { /* arquivo já não existe */ })
+        .then(function () { return repo.atualizarJSON(IDX, [], function (l) { return l.filter(function (x) { return x.id !== reg.id; }); }, 'Auditoria XML: índice (' + app.nome() + ')'); })
+        .then(function () { if (est.ultimo && est.ultimo.reg && est.ultimo.reg.id === reg.id) { est.ultimo = null; $('#ax-resultado').innerHTML = ''; } app.avisar('Auditoria excluída: ' + reg.nome); carregarLista(); })
+        .catch(function (e) { app.avisar(e.message); b.disabled = false; b.textContent = 'Excluir'; });
+    }
+  }
+  function criarGoogle(reg, bytes, b, msgEl) {
+    var app = APP(), G = window.Google;
+    function msg(t) { if (msgEl) msgEl.textContent = t; else if (t) app.avisar(t); }
+    b.disabled = true; msg('Criando a planilha no Google…');
+    var conectar = G.conectado() ? Promise.resolve() : G.entrar(app.clientIdGoogle());
+    conectar.then(function () { return bytes ? bytes : bytesDo(reg); })
+      .then(function (bs) { return G.enviarExcelComoPlanilha(bs, reg.nome.replace(/\.xlsx$/i, '')); })
+      .then(function (g) {
+        reg.google = { id: g.id, link: g.link };
+        return app.repo().atualizarJSON(IDX, [], function (l) { l.forEach(function (x) { if (x.id === reg.id) x.google = reg.google; }); return l; }, 'Auditoria XML: planilha no Google (' + app.nome() + ')');
+      })
+      .then(function () { msg(''); window.open(reg.google.link, '_blank', 'noopener'); renderResultado(); carregarLista(); })
+      .catch(function (e) { msg(e.message); b.disabled = false; });
+  }
+
+  window.AuditoriaXMLTela = {
+    abrir: function () { if (!est.montado) montar(); carregarLista(); }
+  };
+})();
