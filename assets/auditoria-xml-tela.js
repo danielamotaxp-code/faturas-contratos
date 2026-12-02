@@ -172,6 +172,8 @@
           '<div class="ax-passo"><div class="ax-num">4</div><div class="ax-corpo">' +
             '<div class="filtros"><button class="btn btn-primario" type="button" id="ax-gerar" disabled>Gerar auditoria</button><span class="dica" id="ax-progresso" style="margin:0"></span></div></div></div>' +
         '</div>' +
+        '<div class="filtros" style="margin-top:10px"><button class="btn" type="button" id="ax-limpar">🧹 Limpar e começar outra auditoria</button>' +
+          '<span class="dica" style="margin:0">Tira a planilha, a pasta, os arquivos da Parte 1 e o resultado da tela. A lista de geradores e as auditorias salvas continuam.</span></div>' +
       '</div>' +
       '<div id="ax-resultado"></div>' +
       '<div class="card" style="margin-top:14px"><div class="card-titulo"><span class="selo">≡</span><h3>Auditorias salvas</h3></div>' +
@@ -195,9 +197,28 @@
     $('#ax-pasta').addEventListener('click', escolherPasta);
     $('#ax-pasta-input').addEventListener('change', function () { usarListaInput(this.files); });
     $('#ax-gerar').addEventListener('click', gerar);
+    $('#ax-limpar').addEventListener('click', limparTudo);
     iniciarParte1();
     est.montado = true;
     trocarTipo('faturas');
+  }
+
+  /* ---------------- limpar para começar outra auditoria ---------------- */
+  function limparTudo() {
+    if (est.gerando) return;
+    // Parte 1 (a lista de geradores fica)
+    p1.entradas = []; p1.org = null; p1.conf = null;
+    $('#ax1-arqs').value = ''; $('#ax1-arqs-info').textContent = ''; $('#ax1-msg').textContent = '';
+    $('#ax1-mes').value = diaHoje(); dicaP1(); conferirP1();
+    // Parte 2
+    est.arquivos = null; est.grupos = null; est.pastaNome = ''; est.dataPasta = null; est.gwExtra = null; est.gwExtraNome = '';
+    $('#ax-pasta-input').value = ''; $('#ax-pasta-nome').textContent = ''; $('#ax-pasta-info').innerHTML = '';
+    $('#ax-gw').value = ''; $('#ax-data-xml').value = ''; $('#ax-progresso').textContent = '';
+    $('#ax-mes').value = mesPadrao();
+    trocarTipo(est.tipo);
+    $('#ax-reg').value = '';
+    var topo = $('[data-painel="auditoria-xml"]'); if (topo && topo.scrollIntoView) topo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    APP().avisar('Pronto: tela limpa para a próxima auditoria.');
   }
 
   /* ---------------- tipo de auditoria (Contratos sem Faturas / Faturas Pendentes) ---------------- */
