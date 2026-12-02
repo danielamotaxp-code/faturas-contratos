@@ -155,14 +155,14 @@
   var LEGENDA3 = [
     { cod: '7', nome: '7 – Cadastro sem informações – já pode abrir', cor: 'F4B084', texto: 'Não aparece em nenhum XML (o cadastro na usina ainda não aparece). A CEMIG tem 60 dias úteis depois da assinatura para concluir o cadastro; a ouvidoria abre 30 dias antes desse prazo, e essa data já passou.' },
     { cod: '7', nome: '7 – Cadastro sem informações – aguardar', cor: 'FCE4D6', texto: 'Não aparece em nenhum XML, mas ainda não chegou a data de abrir (30 dias antes do fim dos 60 dias úteis depois da assinatura). Veja a coluna "Abrir a partir de".' },
-    { cod: '8', nome: '8 – Atraso de injeção – já pode abrir', cor: 'F8CBAD', texto: 'Está no rateio do gerador, mas a injeção é zero (ou não está no rateio nos meses auditados), e o prazo para começar a injeção (mês seguinte ao fim dos 60 dias úteis depois da assinatura) já passou.' },
+    { cod: '8', nome: '8 – Atraso de injeção – já pode abrir', cor: 'F8CBAD', texto: 'Está no rateio do gerador, mas a injeção é zero e o consumo não foi compensado (ou não está no rateio nos meses auditados), e o prazo para começar a injeção (mês seguinte ao fim dos 60 dias úteis depois da assinatura) já passou.' },
     { cod: '8', nome: '8 – Atraso de injeção – aguardar o prazo', cor: 'FBE5D6', texto: 'Ainda sem injeção, mas o prazo para começar a injeção ainda não passou. Veja a coluna "Abrir a partir de".' },
-    { cod: '9', nome: '9 – Injeção iniciou de forma parcial', cor: 'FFE699', texto: 'Teve injeção no mês, mas menor que o consumo do cliente no XML.' },
+    { cod: '9', nome: '9 – Injeção iniciou de forma parcial', cor: 'FFE699', texto: 'A energia compensada no mês foi menor que o consumo do cliente no XML e o saldo acabou (não havia injeção nem saldo suficientes). Se o consumo foi todo compensado, ou se compensou e ainda sobrou saldo (o que falta é a taxa mínima da CEMIG), não é ouvidoria, mesmo que a injeção do mês seja pequena.' },
     { cod: '6', nome: '6 – Fatura da CEMIG em atraso', cor: 'BDD7EE', texto: 'Tem consumo no XML grande, mas a fatura da CEMIG do mês não está nos XMLs pequenos (só é marcada se os XMLs foram baixados depois do dia 10 do mês seguinte).' },
     { cod: '7 ou 8', nome: '7 ou 8 – conferir a data do cadastro', cor: 'F4B084', texto: 'Não aparece em nenhum XML e a planilha não tem a data de assinatura do contrato: conferir a data para saber se é a 7 ou a 8.' },
     { cod: '-', nome: 'Contrato não assinado', cor: 'EDEDED', texto: 'O contrato ainda não foi assinado: não há prazo correndo, então não se abre ouvidoria.' },
     { cod: '-', nome: 'Aguardando o consumo no XML', cor: 'D9D9D9', texto: 'Teve injeção, mas o consumo do mês ainda está zerado no XML (a leitura ainda não foi processada pela CEMIG). Conferir de novo com um XML mais novo.' },
-    { cod: '', nome: 'Nenhuma', cor: 'E2EFDA', texto: 'Teve injeção que cobre o consumo e, quando já devia ter saído, a fatura da CEMIG do mês.' }
+    { cod: '', nome: 'Nenhuma', cor: 'E2EFDA', texto: 'O consumo do mês foi todo compensado (havia injeção ou saldo suficientes) e, quando já devia ter saído, a fatura da CEMIG do mês existe.' }
   ];
   /* ---------- datas dos prazos (mesma regra da plataforma Ouvidorias Cemig) ---------- */
   function dataDe(v) {
@@ -196,19 +196,24 @@
     }
     var noRateio = gxs.filter(function (g) { return g.tem; }), cods = [], txt = [], nomes = [], abrir = '';
     var comInj = noRateio.filter(function (g) { return g.rec > 0; });
-    if (!comInj.length) {
+    // O que vale é a energia COMPENSADA: se o consumo do mês foi todo compensado, havia saldo suficiente e não faltou injeção.
+    var comCons = noRateio.filter(function (g) { return g.cons > 0; });
+    // Coberto: compensou todo o consumo, ou compensou e ainda sobrou saldo (o que não foi compensado é a taxa mínima da CEMIG, não falta de crédito).
+    var coberto = function (g) { return g.comp >= g.cons - 0.01 || (g.comp > 0 && g.sal > 0); };
+    if (!comInj.length && !comCons.some(coberto)) {
       var t8 = noRateio.length ? 'No rateio em ' + noRateio.map(function (g) { return g.rot; }).join(' e ') + ' com injeção zero' : 'Não está no rateio em ' + gxs.map(function (g) { return g.rot; }).join(' nem em ');
       if (assin === 'nao') return { cods: [], nome: 'Contrato não assinado', texto: t8 + ' e o contrato ainda não foi assinado.', abrir: '' };
       var ja8 = !pz || ref >= pz.abrir8;
       cods.push('8'); nomes.push(ja8 ? '8 – Atraso de injeção – já pode abrir' : '8 – Atraso de injeção – aguardar o prazo');
       txt.push(t8 + (pz ? '. Prazo para começar a injeção: ' + dbr(somaDias(pz.abrir8, -1)) : '')); if (pz) abrir = dbr(pz.abrir8);
-    } else {
-      var g = comInj[comInj.length - 1];
-      if (g.cons > 0 && g.rec < g.cons) { cods.push('9'); nomes.push('9 – Injeção iniciou de forma parcial'); txt.push('Injeção de ' + g.rot + ': ' + br0(g.rec) + ' kWh para consumo de ' + br0(g.cons) + ' kWh'); }
+    } else if (comCons.length) {
+      var g = comCons[comCons.length - 1];
+      if (!coberto(g)) { cods.push('9'); nomes.push('9 – Injeção iniciou de forma parcial'); txt.push('Em ' + g.rot + ' foram compensados ' + br0(g.comp) + ' kWh de um consumo de ' + br0(g.cons) + ' kWh (faltaram ' + br0(g.cons - g.comp) + ' kWh; injeção do mês ' + br0(g.rec) + ' kWh, saldo anterior ' + br0(g.salAnt) + ' kWh)'); }
     }
     var a = gxs[0], lim = proximoMes(a.mes).replace('-', '') + '10', dx = dataOrdXml(dataXml);
     if (a.tem && a.cons > 0 && a.fCons == null && dx && dx > lim) { cods.push('6'); nomes.push('6 – Fatura da CEMIG em atraso'); txt.push('Consumo de ' + br0(a.cons) + ' kWh em ' + a.rot + ' no XML grande, sem a fatura da CEMIG de ' + a.rot); }
     if (!cods.length) {
+      if (comCons.length) { var gc = comCons[comCons.length - 1]; return { cods: [], nome: 'Nenhuma', texto: (gc.comp >= gc.cons - 0.01 ? 'Consumo de ' + gc.rot + ' (' + br0(gc.cons) + ' kWh) todo compensado (' + br0(gc.comp) + ' kWh)' : 'Em ' + gc.rot + ' compensou ' + br0(gc.comp) + ' de ' + br0(gc.cons) + ' kWh e ainda sobrou saldo (o resto é a taxa mínima da CEMIG)') + '; saldo atual ' + br0(gc.sal) + ' kWh.', abrir: '' }; }
       var ult = comInj.length ? comInj[comInj.length - 1] : null;
       if (ult && !(ult.cons > 0)) return { cods: [], nome: 'Aguardando o consumo no XML', texto: 'Injeção de ' + ult.rot + ': ' + br0(ult.rec) + ' kWh, mas o consumo de ' + ult.rot + ' ainda está zerado no XML.', abrir: '' };
       return { cods: [], nome: 'Nenhuma', texto: 'Injeção cobre o consumo.', abrir: '' };
