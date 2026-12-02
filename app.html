@@ -111,10 +111,11 @@
         <div class="card ouv-gbar" id="ouv-gbar"></div>
         <div class="card">
           <div class="card-titulo"><span class="selo">O</span><h2>Ouvidorias das faturas (Reclamação 6)</h2></div>
-          <p class="ajuda">Processo: 1) gerar Faturas Pendentes e Contratos sem Faturas; 2) a Paula ou a Ytala auditam, e as faturas são lançadas manualmente ou classificadas como sem saldo de geração; 3) aqui, a planilha auditada vira uma aba com a data na planilha de ouvidorias do mês (uma planilha para cada mês); 4) quando alguém registra a ouvidoria do cliente em Ouvidorias Cemig, a linha dele nessa aba é atualizada sozinha: colaborador, situação, protocolo, linha em verde e o link <b>Abrir ouvidoria</b> para ver o cadastro na plataforma.</p>
+          <p class="ajuda"><b>As ouvidorias (inclusive a Reclamação 6) agora são pedidas em Ouvidorias solicitadas</b>, enviando a planilha da Auditoria XML em "Importar da Auditoria XML". Aqui ficam as planilhas de cada mês e as listas que já foram feitas, para consulta e acompanhamento.</p>
           <div class="ouv-planilha" id="ouv-planilha"></div>
         </div>
-        <div class="card" style="margin-top:14px">
+        <!-- "Nova lista de ouvidorias" fora de uso: a Reclamação 6 agora é pedida em Ouvidorias solicitadas (Importar da Auditoria XML) -->
+        <div class="card" style="margin-top:14px" hidden>
           <div class="card-titulo"><span class="selo">+</span><h3>Nova lista de ouvidorias</h3></div>
           <p class="ajuda"><b>Novo:</b> pode enviar direto o arquivo da <b>Auditoria XML – Faturas Pendentes</b>: a classificação sai da Legenda 2 (lançamento manual com os valores do XML ou do mês passado, ou cliente sem saldo de geração), sem precisar classificar à mão. </p><p class="ajuda">Ou coloque a planilha <b>auditada</b> (depois de gerar as faturas e classificar na última coluna: lançamento manual do boleto ou sem saldo de geração). Pode ser pelo link do Google Planilhas ou pelo arquivo do Excel. A plataforma pega só quem foi classificado e cria, na planilha de ouvidorias do mês escolhido, uma <b>aba nova com a data</b>, com a coluna <b>Colaborador</b>.</p>
           <div class="ouv-form"><input type="url" id="ouv-link" class="campo campo-link" placeholder="Link da planilha auditada (Google Planilhas)"><button class="btn" type="button" id="ouv-ler-link">Ler planilha</button></div>
