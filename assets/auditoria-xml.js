@@ -130,6 +130,18 @@
   var CL = {
     verde: { cor: 'C6EFCE', n: 1 }, azul: { cor: 'BDD7EE', n: 2 }, amarelo: { cor: 'FFEB9C', n: 3 }, vermelho: { cor: 'FFC7CE', n: 4 }
   };
+  /** Legenda 2 (fatura no sistema da empresa) – mesmas cores da planilha de Faturas Pendentes. a = mês de referência, b = mês seguinte (ex.: OUT/2026, NOV/2026). */
+  function LEGENDA2(a, b) {
+    return [
+      { nome: 'Laranja', cor: 'FFC000', letra: '000000', texto: 'Não possui fatura em ' + b + ' · boleto de ' + a + ' cancelado · sem saldo de geração. Poderia vir a receber boleto em duas cooperativas caso surja saldo.' },
+      { nome: 'Amarelo', cor: 'FFFF00', letra: '000000', texto: 'Não possui fatura em ' + b + ' · boleto de ' + a + ' cancelado · possui saldo de geração. Pode vir a receber boleto em duas cooperativas.' },
+      { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Não possui fatura gerada em ' + a + ' nem em ' + b + ' e sem saldo de geração.' },
+      { nome: 'Azul', cor: '0070C0', letra: 'FFFFFF', texto: 'Não possui fatura gerada em ' + a + ' nem em ' + b + ' e possui saldo de geração.' },
+      { nome: 'Verde', cor: '00B050', letra: 'FFFFFF', texto: 'Possui fatura gerada em ' + a + ' e em ' + b + '.' },
+      { nome: 'Roxo', cor: '7030A0', letra: 'FFFFFF', texto: 'Possui fatura gerada em ' + a + ' e/ou ' + b + ', mas sem a injeção de energia correta. O cliente não recebeu desconto (pode ser por não voltar a ser conectado ou erro).' }
+    ];
+  }
+
   function textosClasses(mes) {
     var a = rotCurto(mes), b = rotCurto(proximoMes(mes)), ua = usoDe(mes), ub = usoDe(proximoMes(mes));
     return {
@@ -290,7 +302,7 @@
     L.push([]); cinza[L.length] = 1; L.push(['', 'Casos do amarelo (coluna Justificativa)', '']);
     [['Entrou no rateio depois', 'O primeiro mês de uso no rateio é depois de ' + B + ', com ou sem injeção nesses meses.'],
       ['Teve injeção antes e parou', 'Teve recebimento em meses anteriores a ' + A + ' e não teve em ' + A + ' nem em ' + B + '.'],
-      ['Está no rateio com recebimento zero', 'Aparece em ' + A + '/' + B + ' no Relatório GD, mas o recebimento é zero.'],
+      ['Está no rateio com recebimento zero', 'Aparece em ' + A + ' ou ' + B + ' no Relatório GD, mas o recebimento é zero.'],
       ['Teve em ' + A + ' e não teve em ' + B, 'Recebeu em ' + A + ' e não recebeu em ' + B + ' – verificar.']].forEach(function (x) { corL[L.length] = 'amarelo2'; L.push(['', x[0], x[1]]); });
     L.push([]); cinza[L.length] = 1; L.push(['', 'Como ler as colunas', '']);
     var letra = function (c) { return X.utils.encode_col(c); };
@@ -300,6 +312,11 @@
       ['Colunas ' + letra(nOrig + 13) + ' a ' + letra(nOrig + 20) + ' (verde)', 'XML pequeno – fatura do dia (_AAAAMMDD.xml): pasta/arquivo, mês da conta, emissão, vencimento, energia compensada (kWh e R$), valor total e nota fiscal.', 'E2EFDA'],
       ['Vários meses ou faturas', 'Cada um fica numa linha dentro da célula, do mais recente para o mais antigo, na mesma ordem em todas as colunas.', null],
       ['Colunas fixas', 'As colunas do cliente até a Instalação ficam fixas ao rolar para o lado; o cabeçalho fica fixo ao rolar para baixo.', null]].forEach(function (x) { if (x[2]) corL[L.length] = 'col:' + x[2]; negrito[L.length] = 1; L.push(['', x[0], x[1]]); });
+    // Legenda 2: fatura no sistema da empresa (classificação manual nas colunas fixas)
+    var leg2 = {};
+    L.push([]); cinza[L.length] = 1; L.push(['', 'Legenda 2 – Fatura no sistema da empresa (classificação manual)', '']);
+    negrito[L.length] = 1; L.push(['', 'Onde pintar', 'Nas colunas fixas do cliente (ID, Nome do cliente, CPF/CNPJ e Instalação), conferindo no sistema da empresa as faturas de ' + A + ' e de ' + B + '. Quem classifica é a equipe; a plataforma só traz a legenda.']);
+    LEGENDA2(A, B).forEach(function (x) { leg2[L.length] = x; L.push(['', x.nome, x.texto]); });
     var wl = X.utils.aoa_to_sheet(L);
     for (var lr = 2; lr < L.length; lr++) {
       if (!L[lr].length) continue;
@@ -310,6 +327,7 @@
         var cl = corL[lr];
         if (cl && cl.indexOf('col:') !== 0 && lc < 2) st.fill = { patternType: 'solid', fgColor: { rgb: cl === 'amarelo2' ? CL.amarelo.cor : cl } };
         if (cl && cl.indexOf('col:') === 0 && lc === 1) st.fill = { patternType: 'solid', fgColor: { rgb: cl.slice(4) } };
+        if (leg2[lr] && lc < 2) { st.fill = { patternType: 'solid', fgColor: { rgb: leg2[lr].cor } }; st.font = { bold: true, color: { rgb: leg2[lr].letra } }; }
         if (lc === 1 && ((cl && cl !== 'amarelo2' && cl.indexOf('col:') !== 0) || negrito[lr])) st.font = { bold: true };
         wl[ad].s = st;
       }
@@ -360,7 +378,7 @@
   var api = {
     proximoMes: proximoMes, usoDe: usoDe, rotCurto: rotCurto, rotLongo: rotLongo, mesDoTexto: mesDoTexto, digitos: digitos,
     tipoXml: tipoXml, lerRelatorioGD: lerRelatorioGD, lerFaturas: lerFaturas, interpretarPlanilha: interpretarPlanilha, eSemFatura: eSemFatura,
-    auditar: auditar, gerarExcel: gerarExcel, nomeArquivo: nomeArquivo, textosClasses: textosClasses, CORES: CL, nomeGerador: nomeGerador
+    auditar: auditar, gerarExcel: gerarExcel, legenda2: LEGENDA2, nomeArquivo: nomeArquivo, textosClasses: textosClasses, CORES: CL, nomeGerador: nomeGerador
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.AuditoriaXML = api;
 })(this);
