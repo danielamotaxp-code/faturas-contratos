@@ -102,7 +102,7 @@
   function interpretarPlanilha(matriz) {
     var h = -1;
     for (var i = 0; i < Math.min(matriz.length, 20); i++) {
-      if ((matriz[i] || []).some(function (c) { return /^instala/.test(norm(c)); })) { h = i; break; }
+      if ((matriz[i] || []).some(function (c) { return /^instala|^(n|numero|no|nº)\.?\s*(da\s*)?instala/.test(norm(c)); })) { h = i; break; }
     }
     if (h < 0) return null;
     var cab = (matriz[h] || []).map(function (c) { return c == null ? '' : String(c); });
@@ -113,9 +113,9 @@
     }
     function col(teste) { for (var c = 0; c < cab.length; c++) if (teste(norm(cab[c]))) return c; return -1; }
     var idx = {
-      inst: col(function (n) { return /^instala/.test(n); }),
+      inst: (function () { var c = col(function (n) { return /^instala/.test(n); }); return c >= 0 ? c : col(function (n) { return /^(n|numero|no|nº)\.?\s*(da\s*)?instala/.test(n); }); })(),
       uc: col(function (n) { return n === 'uc' || /unidade consumidora/.test(n); }),
-      nome: col(function (n) { return /nome/.test(n); }),
+      nome: col(function (n) { return /nome|titular/.test(n); }),
       mesRef: col(function (n) { return /mes de refer/.test(n); }),
       status: col(function (n) { return /status/.test(n); }),
       usina: col(function (n) { return /usina/.test(n); })
@@ -401,7 +401,7 @@
   /** Colunas fixas do cliente (onde vai a cor da Legenda 2): do início até a última entre ID/Nome/CPF/Instalação. */
   function colunasCliente(plan) {
     var ult = plan.idx.inst;
-    plan.cab.forEach(function (h, c) { var n = norm(h); if (c <= 5 && (/^id$/.test(n) || /nome|cliente/.test(n) || /cpf|cnpj/.test(n) || /^instala/.test(n))) ult = Math.max(ult, c); });
+    plan.cab.forEach(function (h, c) { var n = norm(h); if (c <= 5 && (/^id$/.test(n) || /nome|cliente|titular/.test(n) || /cpf|cnpj/.test(n) || /^instala/.test(n))) ult = Math.max(ult, c); });
     return Math.max(ult, 0) + 1;
   }
 
