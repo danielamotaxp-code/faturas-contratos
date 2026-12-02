@@ -104,7 +104,28 @@
   }
 
   /** ABA 1: gera "Faturas Pendentes – <Mês> – gerada em <data>". */
-  function gerarFaturas(wb, mes, quando) {
+  /** Da planilha de contratos: instalação -> { assinatura, status } (para a aba Pendentes). */
+  function datasDosContratos(cwb) {
+    if (!cwb) return null;
+    var melhor = null;
+    cwb.SheetNames.forEach(function (n) {
+      var d = dadosDaAba(cwb, n);
+      var ci = R.coluna(d.cab, [/numero\s*(da\s*)?instala/, /^instalacao$/, /instala/]), ca = R.coluna(d.cab, [/data de assinatura/, /assinatura/]);
+      if (ci < 0 || ca < 0) return;
+      if (!melhor || d.linhas.length > melhor.d.linhas.length) melhor = { d: d, ci: ci, ca: ca, cs: R.coluna(d.cab, [/^status contrato/, /situacao contrato/]) };
+    });
+    if (!melhor) throw new Error('Não encontrei as colunas "Número instalação" e "Data de assinatura" na planilha de contratos.');
+    var mapa = {};
+    melhor.d.linhas.forEach(function (l) {
+      var k = R.chaveInstalacao(l[melhor.ci]); if (!k) return;
+      var v = l[melhor.ca], txt = v instanceof Date ? ('0' + v.getDate()).slice(-2) + '/' + ('0' + (v.getMonth() + 1)).slice(-2) + '/' + v.getFullYear() : String(v == null ? '' : v).trim();
+      var ant = mapa[k];
+      if (!ant || (/n[aã]o\s*assinad/i.test(ant.assinatura) && !/n[aã]o\s*assinad/i.test(txt))) mapa[k] = { assinatura: txt, status: melhor.cs >= 0 ? String(l[melhor.cs] || '') : '' };
+    });
+    return mapa;
+  }
+
+  function gerarFaturas(wb, mes, quando, contratosWb) {
     var nomeAba = R.abaFaturas(wb.SheetNames, null);
     var d = dadosDaAba(wb, nomeAba);
     var f = R.filtrarUltimosMeses(d.cab, d.linhas, d.indices, mes.chave);
@@ -120,8 +141,11 @@
     X.utils.book_append_sheet(out, abaSimples(['Gerada em', 'Meses considerados', 'Linhas (faturas)', 'Instalações', 'Com fatura de ' + mes.rotulo, 'Sem fatura (gerar)', 'Linhas de outros meses (fora do filtro)', 'Desconectados/inativos (desconsiderados)'],
       [[quando.texto, meses, atual.linhas, atual.total, atual.comFatura, atual.pendentes.length, atual.removidas, st.instalacoes]]), 'Resumo');
     X.utils.book_append_sheet(out, abaDeDados(d.cab, f.linhas, a.cores), 'Faturas');
-    X.utils.book_append_sheet(out, abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Detalhes'],
-      a.pendentes.map(function (p) { return [p.instalacao, p.cliente, p.cpfCnpj, p.info]; })), 'Pendentes');
+    var dc = datasDosContratos(contratosWb);
+    X.utils.book_append_sheet(out, dc
+      ? abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Data de assinatura', 'Status contrato', 'Detalhes'],
+        a.pendentes.map(function (p) { var c = dc[R.chaveInstalacao(p.instalacao)] || {}; return [p.instalacao, p.cliente, p.cpfCnpj, c.assinatura || 'Sem contrato na planilha', c.status || '', p.info]; }))
+      : abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Detalhes'], a.pendentes.map(function (p) { return [p.instalacao, p.cliente, p.cpfCnpj, p.info]; })), 'Pendentes');
     return { nomeGerado: 'Faturas Pendentes – ' + mes.rotulo + ' – gerada em ' + quando.nome, bytes: gravar(out), semanas: [atual], abaOrigem: nomeAba };
   }
 
@@ -155,18 +179,18 @@
    * Processa uma planilha já aberta. "nome" é o nome do arquivo ou o título da planilha do Google (de onde sai o mês).
    * "semana" é a semana do envio (pela data, ou a escolhida); "anteriores" são as planilhas geradas das semanas anteriores.
    */
-  function processarLivro(aba, nome, wb, quando) {
+  function processarLivro(aba, nome, wb, quando, contratosWb) {
     var mes = R.mesDoNome(nome);
     if (!mes) throw new Error('Não identifiquei o mês no nome "' + nome + '". O nome da planilha precisa ter o mês e o ano, por exemplo "OUT 2026".');
     quando = quando && quando.texto ? quando : quandoDe(quando);
-    var r = aba === 'faturas' ? gerarFaturas(wb, mes, quando) : gerarContratos(wb, mes, quando);
+    var r = aba === 'faturas' ? gerarFaturas(wb, mes, quando, contratosWb) : gerarContratos(wb, mes, quando);
     r.mes = mes; r.quando = quando;
     return r;
   }
 
   /** Processa o arquivo enviado. */
-  function processar(aba, nomeArquivo, buffer, quando) {
-    return processarLivro(aba, nomeArquivo, lerArquivo(nomeArquivo, buffer), quando);
+  function processar(aba, nomeArquivo, buffer, quando, contratosWb) {
+    return processarLivro(aba, nomeArquivo, lerArquivo(nomeArquivo, buffer), quando, contratosWb);
   }
 
   /** Monta uma planilha a partir das abas lidas do Google (cópia fiel, guardada como "planilha enviada"). */

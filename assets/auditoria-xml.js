@@ -118,7 +118,8 @@
       nome: col(function (n) { return /nome|titular/.test(n); }),
       mesRef: col(function (n) { return /mes de refer/.test(n); }),
       status: col(function (n) { return /status/.test(n); }),
-      usina: col(function (n) { return /usina/.test(n); })
+      usina: col(function (n) { return /usina/.test(n); }),
+      assin: col(function (n) { return /data de assinatura|^assinatura/.test(n); })
     };
     var linhas = matriz.slice(h + 1).filter(function (l) { return (l || []).some(function (c) { return c != null && String(c).trim() !== ''; }); })
       .map(function (l) { var r = []; for (var c = 0; c < cab.length; c++) r.push(l[c] == null ? '' : l[c]); return r; });
@@ -152,34 +153,67 @@
   }
   /** Legenda 3 – ouvidoria indicada (tipos de ouvidoria de clientes da plataforma Ouvidorias Cemig). */
   var LEGENDA3 = [
-    { cod: '7 ou 8', nome: '7 ou 8 – conferir a data do cadastro', cor: 'F4B084', texto: 'Não aparece em nenhum XML. Se o cadastro ainda está no prazo (60 dias úteis), Reclamação 7 (cadastrado na usina, sem informações ainda); se o prazo para começar a injeção já passou, Reclamação 8 (atraso de injeção).' },
-    { cod: '8', nome: '8 – Atraso de injeção', cor: 'F8CBAD', texto: 'Está no rateio do gerador, mas a injeção recebida no mês é zero.' },
+    { cod: '7', nome: '7 – Cadastro sem informações – já pode abrir', cor: 'F4B084', texto: 'Não aparece em nenhum XML (o cadastro na usina ainda não aparece). A CEMIG tem 60 dias úteis depois da assinatura para concluir o cadastro; a ouvidoria abre 30 dias antes desse prazo, e essa data já passou.' },
+    { cod: '7', nome: '7 – Cadastro sem informações – aguardar', cor: 'FCE4D6', texto: 'Não aparece em nenhum XML, mas ainda não chegou a data de abrir (30 dias antes do fim dos 60 dias úteis depois da assinatura). Veja a coluna "Abrir a partir de".' },
+    { cod: '8', nome: '8 – Atraso de injeção – já pode abrir', cor: 'F8CBAD', texto: 'Está no rateio do gerador, mas a injeção é zero (ou não está no rateio nos meses auditados), e o prazo para começar a injeção (mês seguinte ao fim dos 60 dias úteis depois da assinatura) já passou.' },
+    { cod: '8', nome: '8 – Atraso de injeção – aguardar o prazo', cor: 'FBE5D6', texto: 'Ainda sem injeção, mas o prazo para começar a injeção ainda não passou. Veja a coluna "Abrir a partir de".' },
     { cod: '9', nome: '9 – Injeção iniciou de forma parcial', cor: 'FFE699', texto: 'Teve injeção no mês, mas menor que o consumo do cliente no XML.' },
     { cod: '6', nome: '6 – Fatura da CEMIG em atraso', cor: 'BDD7EE', texto: 'Tem consumo no XML grande, mas a fatura da CEMIG do mês não está nos XMLs pequenos (só é marcada se os XMLs foram baixados depois do dia 10 do mês seguinte).' },
+    { cod: '7 ou 8', nome: '7 ou 8 – conferir a data do cadastro', cor: 'F4B084', texto: 'Não aparece em nenhum XML e a planilha não tem a data de assinatura do contrato: conferir a data para saber se é a 7 ou a 8.' },
+    { cod: '-', nome: 'Contrato não assinado', cor: 'EDEDED', texto: 'O contrato ainda não foi assinado: não há prazo correndo, então não se abre ouvidoria.' },
     { cod: '-', nome: 'Aguardando o consumo no XML', cor: 'D9D9D9', texto: 'Teve injeção, mas o consumo do mês ainda está zerado no XML (a leitura ainda não foi processada pela CEMIG). Conferir de novo com um XML mais novo.' },
     { cod: '', nome: 'Nenhuma', cor: 'E2EFDA', texto: 'Teve injeção que cobre o consumo e, quando já devia ter saído, a fatura da CEMIG do mês.' }
   ];
+  /* ---------- datas dos prazos (mesma regra da plataforma Ouvidorias Cemig) ---------- */
+  function dataDe(v) {
+    if (v instanceof Date) return isNaN(v) ? null : new Date(v.getFullYear(), v.getMonth(), v.getDate());
+    if (typeof v === 'number' && v > 20000 && v < 80000) { var d0 = new Date(Math.round((v - 25569) * 864e5)); return new Date(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate()); }
+    var m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(v || ''));
+    return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+  }
+  function somaDias(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+  function somaDiasUteis(d, n) { var x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) n--; } return x; }
+  function fimMesSeguinte(d) { return new Date(d.getFullYear(), d.getMonth() + 2, 0); }
+  function dbr(d) { return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+  /** Prazos a partir da data de assinatura: fim dos 60 dias úteis, abrir a 7 (30 dias antes) e abrir a 8 (fim do mês seguinte ao fim dos 60 dias úteis). */
+  function prazosDe(assin) {
+    var fim = somaDiasUteis(assin, 60);
+    return { fim: fim, abrir7: somaDias(fim, -30), abrir8: somaDias(fimMesSeguinte(fim), 1) };
+  }
   function dataOrdXml(d) { var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ''); return m ? m[3] + m[2] + m[1] : ''; }
-  /** Ouvidoria indicada para um cliente. classe = cor da Legenda 1; gxs = valores do XML de cada mês auditado. */
-  function ouvidoriaIndicada(classe, gxs, dataXml) {
-    if (classe === 'vermelho') return { cods: ['7 ou 8'], nome: LEGENDA3[0].nome, texto: 'Não aparece em nenhum XML.' };
-    var noRateio = gxs.filter(function (g) { return g.tem; }), cods = [], txt = [];
+  /**
+   * Ouvidoria indicada para um cliente. classe = cor da Legenda 1; gxs = valores do XML de cada mês auditado;
+   * assin = Date da assinatura, 'nao' (não assinado) ou null (planilha sem a coluna); dataXml = 'dd/mm/aaaa' (referência dos prazos).
+   */
+  function ouvidoriaIndicada(classe, gxs, dataXml, assin) {
+    var ref = dataDe(dataXml) || new Date(), pz = assin instanceof Date ? prazosDe(assin) : null;
+    var ass = pz ? ' Assinatura em ' + dbr(assin) + '; 60 dias úteis terminam por volta de ' + dbr(pz.fim) + '.' : '';
+    if (classe === 'vermelho') {
+      if (assin === 'nao') return { cods: [], nome: 'Contrato não assinado', texto: 'Não aparece em nenhum XML e o contrato ainda não foi assinado.', abrir: '' };
+      if (!pz) return { cods: ['7 ou 8'], nome: '7 ou 8 – conferir a data do cadastro', texto: 'Não aparece em nenhum XML.', abrir: '' };
+      var ja7 = ref >= pz.abrir7;
+      return { cods: ['7'], nome: ja7 ? '7 – Cadastro sem informações – já pode abrir' : '7 – Cadastro sem informações – aguardar', texto: 'Não aparece em nenhum XML.' + ass, abrir: dbr(pz.abrir7) };
+    }
+    var noRateio = gxs.filter(function (g) { return g.tem; }), cods = [], txt = [], nomes = [], abrir = '';
     var comInj = noRateio.filter(function (g) { return g.rec > 0; });
-    if (noRateio.length && !comInj.length) { cods.push('8'); txt.push('No rateio em ' + noRateio.map(function (g) { return g.rot; }).join(' e ') + ' com injeção zero'); }
-    else if (!noRateio.length) { cods.push('8'); txt.push('Não está no rateio em ' + gxs.map(function (g) { return g.rot; }).join(' nem em ')); }
-    else {
+    if (!comInj.length) {
+      var t8 = noRateio.length ? 'No rateio em ' + noRateio.map(function (g) { return g.rot; }).join(' e ') + ' com injeção zero' : 'Não está no rateio em ' + gxs.map(function (g) { return g.rot; }).join(' nem em ');
+      if (assin === 'nao') return { cods: [], nome: 'Contrato não assinado', texto: t8 + ' e o contrato ainda não foi assinado.', abrir: '' };
+      var ja8 = !pz || ref >= pz.abrir8;
+      cods.push('8'); nomes.push(ja8 ? '8 – Atraso de injeção – já pode abrir' : '8 – Atraso de injeção – aguardar o prazo');
+      txt.push(t8 + (pz ? '. Prazo para começar a injeção: ' + dbr(somaDias(pz.abrir8, -1)) : '')); if (pz) abrir = dbr(pz.abrir8);
+    } else {
       var g = comInj[comInj.length - 1];
-      if (g.rec < g.cons) { cods.push('9'); txt.push('Injeção de ' + g.rot + ': ' + br0(g.rec) + ' kWh para consumo de ' + br0(g.cons) + ' kWh'); }
+      if (g.cons > 0 && g.rec < g.cons) { cods.push('9'); nomes.push('9 – Injeção iniciou de forma parcial'); txt.push('Injeção de ' + g.rot + ': ' + br0(g.rec) + ' kWh para consumo de ' + br0(g.cons) + ' kWh'); }
     }
     var a = gxs[0], lim = proximoMes(a.mes).replace('-', '') + '10', dx = dataOrdXml(dataXml);
-    if (a.tem && a.cons > 0 && a.fCons == null && dx && dx > lim) { cods.push('6'); txt.push('Consumo de ' + br0(a.cons) + ' kWh em ' + a.rot + ' no XML grande, sem a fatura da CEMIG de ' + a.rot); }
+    if (a.tem && a.cons > 0 && a.fCons == null && dx && dx > lim) { cods.push('6'); nomes.push('6 – Fatura da CEMIG em atraso'); txt.push('Consumo de ' + br0(a.cons) + ' kWh em ' + a.rot + ' no XML grande, sem a fatura da CEMIG de ' + a.rot); }
     if (!cods.length) {
       var ult = comInj.length ? comInj[comInj.length - 1] : null;
-      if (ult && !(ult.cons > 0)) return { cods: [], nome: 'Aguardando o consumo no XML', texto: 'Injeção de ' + ult.rot + ': ' + br0(ult.rec) + ' kWh, mas o consumo de ' + ult.rot + ' ainda está zerado no XML.' };
-      return { cods: [], nome: 'Nenhuma', texto: 'Injeção cobre o consumo.' };
+      if (ult && !(ult.cons > 0)) return { cods: [], nome: 'Aguardando o consumo no XML', texto: 'Injeção de ' + ult.rot + ': ' + br0(ult.rec) + ' kWh, mas o consumo de ' + ult.rot + ' ainda está zerado no XML.', abrir: '' };
+      return { cods: [], nome: 'Nenhuma', texto: 'Injeção cobre o consumo.', abrir: '' };
     }
-    var nomes = cods.map(function (c) { return LEGENDA3.filter(function (x) { return x.cod === c; })[0].nome; });
-    return { cods: cods, nome: nomes.join(' + '), texto: txt.join('. ') + '.' };
+    return { cods: cods, nome: nomes.join(' + '), texto: txt.join('. ') + '.' + (cods.indexOf('8') >= 0 ? ass : ''), abrir: abrir };
   }
   var COMO_PINTAR = 'Selecione as células do cliente, clique na setinha do balde (Cor de Preenchimento) e use as "Cores do Tema": a primeira fileira tem as cores fortes, na ordem verde, amarelo, azul, roxo, laranja e vermelho (Ênfase 1 a 6); para o tom fraco, use a cor "Mais Claro 60%" (duas fileiras abaixo) do amarelo, do azul ou do roxo. Para letra branca (verde, azul forte, roxo forte e vermelho), use a cor da fonte branca.';
   /* Paleta do balde de tinta (Cores do Tema) = cores da Legenda 2: Ênfase 1 verde, 2 amarelo, 3 azul, 4 roxo, 5 laranja, 6 vermelho */
@@ -377,7 +411,9 @@
       var fatsSis = gw ? (gw[inst] || []) : null;
       var gxs = (um ? [mes] : [mes, proximoMes(mes)]).map(function (mm) { return valoresDoMes(b, ss, mm, fatsSis); });
       var gx = gxs[0];
-      var ouv = ouvidoriaIndicada(k, gxs, opcoes.dataXml);
+      var av = plan.idx.assin >= 0 ? linha[plan.idx.assin] : undefined;
+      var assin = plan.idx.assin < 0 ? null : (/n[aã]o\s*assinad/i.test(String(av)) ? 'nao' : (dataDe(av) || null));
+      var ouv = ouvidoriaIndicada(k, gxs, opcoes.dataXml, assin);
       cont3[ouv.nome] = (cont3[ouv.nome] || 0) + 1;
       var leg2 = gw ? classificarLegenda2(gw[inst] || [], mes, tipo, gx && gx.injecao ? (gx.rec || gx.sal) : 0) : null;
       if (leg2) cont2[leg2.nome] = (cont2[leg2.nome] || 0) + 1;
@@ -534,7 +570,7 @@
     negrito[L.length] = 1; L.push(['', 'Como pintar no Excel', COMO_PINTAR]);
     var leg3 = {};
     L.push([]); cinza[L.length] = 1; L.push(['', 'Legenda 3 – Ouvidoria indicada (coluna A, fixa)', '']);
-    negrito[L.length] = 1; L.push(['', 'Como usar', 'Filtre a coluna A para ver quem precisa de cada ouvidoria. Os números são os tipos de ouvidoria de clientes da plataforma Ouvidorias Cemig. Quando cabem duas, aparecem as duas (ex.: "9 … + 6 …"); a coluna "Legenda 3 – Por que essa ouvidoria" (no final) explica.']);
+    negrito[L.length] = 1; L.push(['', 'Como usar', 'Filtre a coluna A para ver quem precisa de cada ouvidoria. Os números são os tipos de ouvidoria de clientes da plataforma Ouvidorias Cemig. Os prazos contam da data de assinatura do contrato (mesma regra da plataforma de ouvidorias), com a data em que os XMLs foram baixados como referência: "já pode abrir" ou "aguardar" (a coluna "Abrir a ouvidoria a partir de" traz a data). Quando cabem duas, aparecem as duas (ex.: "9 … + 6 …"); a coluna "Legenda 3 – Por que essa ouvidoria" (no final) explica.']);
     LEGENDA3.forEach(function (x) { leg3[L.length] = x; L.push(['', x.nome, x.texto]); });
     var wl = X.utils.aoa_to_sheet(L);
     for (var lr = 2; lr < L.length; lr++) {
@@ -560,7 +596,7 @@
     /* Dados – coluna A = Legenda 3 (ouvidoria indicada), fixa; depois as colunas originais e as novas */
     var O = 1, cor3 = {}; LEGENDA3.forEach(function (x) { cor3[x.nome] = x.cor; });
     var ws = {}, linhasAltura = [{ hpt: 60 }], nCli = colunasCliente(plan);
-    cols = cols.concat([['Legenda 3 – Por que essa ouvidoria', 'O', 55, 'ouvTexto', 1]]);
+    cols = cols.concat([['Legenda 3 – Abrir a ouvidoria a partir de', 'O', 14, 'ouvAbrir'], ['Legenda 3 – Por que essa ouvidoria', 'O', 55, 'ouvTexto', 1]]);
     ws[enc({ r: 0, c: 0 })] = { t: 's', v: 'Legenda 3 – Ouvidoria indicada', s: { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { patternType: 'solid', fgColor: { rgb: CAB.O } },
       alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border: BORDAS } };
     plan.cab.forEach(function (h, c) { ws[enc({ r: 0, c: c + O })] = { t: 's', v: h, s: { font: { bold: true }, alignment: { vertical: 'center', wrapText: true }, border: BORDAS } }; });
@@ -572,7 +608,8 @@
       var r = i + 1, res_i = res.resultados[i];
       var l2 = res_i && res_i.leg2 ? corLeg2[res_i.leg2.nome] : null;
       var ov = res_i && res_i.ouv ? res_i.ouv.nome : '';
-      ws[enc({ r: r, c: 0 })] = { t: 's', v: ov, s: { fill: ov ? { patternType: 'solid', fgColor: { rgb: cor3[ov] || (res_i.ouv.cods.indexOf('8') >= 0 ? cor3['8 – Atraso de injeção'] : cor3['9 – Injeção iniciou de forma parcial']) } } : undefined,
+      var c3 = ov ? (cor3[ov] || cor3[ov.split(' + ')[0]] || 'FFE699') : null;
+      ws[enc({ r: r, c: 0 })] = { t: 's', v: ov, s: { fill: c3 ? { patternType: 'solid', fgColor: { rgb: c3 } } : undefined,
         font: { bold: true }, border: BORDAS, alignment: { vertical: 'center', wrapText: true } } };
       linha.forEach(function (v, c) {
         var cel = celulaOriginal(v); cel.s = { alignment: { vertical: 'center' } };
@@ -583,7 +620,7 @@
       var vals = valoresNovos(res_i), cor = CL[res_i.classe].cor, nl = 2;
       Object.keys(vals._x).forEach(function (kx) { vals[kx] = vals._x[kx]; });
       if (res_i.leg2) vals.leg2 = res_i.leg2.texto;
-      vals.ouvTexto = res_i.ouv ? res_i.ouv.texto : '';
+      vals.ouvTexto = res_i.ouv ? res_i.ouv.texto : ''; vals.ouvAbrir = res_i.ouv && res_i.ouv.abrir ? res_i.ouv.abrir : '—';
       cols.forEach(function (cdef, j) {
         var v = vals[cdef[3]];
         var cel = typeof v === 'number' ? { t: 'n', v: v, z: '#,##0.00' } : { t: 's', v: v == null ? '' : v };

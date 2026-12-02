@@ -10,7 +10,7 @@
     faturas: {
       selo: '1',
       titulo: 'Faturas Pendentes',
-      ajuda: 'Envie o arquivo Excel com <b>as faturas do gateway de pagamento</b> (a exportação do sistema, ex.: <b>fatura_20261202160607.xlsx</b>). Escolha o mês e o ano (ou deixe automático, pelo nome do arquivo). Entram só os <b>últimos 3 meses</b>. Pode gerar quantas vezes quiser: cada planilha fica salva com a data e a hora em que foi gerada. Na planilha gerada, clientes com fatura do mês ficam em <b>azul</b> (todas as linhas) e os que ainda não têm ficam em <b>branco</b>.',
+      ajuda: 'Envie o arquivo Excel com <b>as faturas do gateway de pagamento</b> (a exportação do sistema, ex.: <b>fatura_20261202160607.xlsx</b>) e a <b>planilha de contratos</b> (ela traz a data de assinatura, que entra na aba Pendentes e é usada nos prazos das ouvidorias da Auditoria XML). Escolha o mês e o ano (ou deixe automático, pelo nome do arquivo). Entram só os <b>últimos 3 meses</b>. Pode gerar quantas vezes quiser: cada planilha fica salva com a data e a hora em que foi gerada. Na planilha gerada, clientes com fatura do mês ficam em <b>azul</b> (todas as linhas) e os que ainda não têm ficam em <b>branco</b>.',
       rotTotal: 'instalações', rotCom: 'com fatura do mês', rotSem: 'sem fatura (gerar)'
     },
     contratos: {
@@ -184,9 +184,8 @@
         '<p class="ajuda">' + t.ajuda + '</p>' +
 
         '<form class="envio">' +
-          (aba === 'contratos' ? htmlFonte('c', '1. Planilha de contratos') + htmlFonte('f', '2. Planilha de faturas (gateway de pagamento)') :
-          '<label class="arquivo"><input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv">' +
-            '<span class="arquivo-texto">' + SEM_ARQUIVO + '</span></label>') +
+          (aba === 'contratos' ? htmlFonte('c', '1. Planilha de contratos') + htmlFonte('f', '2. Planilha de faturas (gateway de pagamento)')
+            : htmlFonte('f', '1. Planilha de faturas (gateway de pagamento)') + htmlFonte('c', '2. Planilha de contratos (traz a data de assinatura, usada nos prazos das ouvidorias)')) +
           '<label class="semana">Mês <select class="campo sel-mes"><option value="">Automático (pelo nome; se não tiver, o mês atual)</option>' +
             MESES.map(function (m, i) { return '<option value="' + (i + 1) + '">' + m + '</option>'; }).join('') + '</select></label>' +
           '<label class="semana">Ano <select class="campo sel-ano">' + [-1, 0, 1].map(function (d) { var a = new Date().getFullYear() + d; return '<option value="' + a + '"' + (d === 0 ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label>' +
@@ -204,7 +203,7 @@
         '<div class="lista"><p class="vazio">Carregando…</p></div>' +
       '</div>';
 
-    if (aba === 'contratos') { ligarContratos(el); return; }
+    ligarContratos(el, aba); return;
     var input = $('form input[type="file"]', el), rotulo = $('.arquivo-texto', el), caixa = $('.arquivo', el);
     input.addEventListener('change', function () {
       rotulo.textContent = input.files[0] ? input.files[0].name : SEM_ARQUIVO;
@@ -241,7 +240,7 @@
       '<span class="arquivo-texto">' + SEM_ARQUIVO + '</span></label></div>';
   }
 
-  function ligarContratos(el) {
+  function ligarContratos(el, aba) {
     $$('.fonte', el).forEach(function (f) {
       var input = $('input[type="file"]', f), rot = $('.arquivo-texto', f), caixa = $('.arquivo', f);
       input.addEventListener('change', function () { rot.textContent = input.files[0] ? input.files[0].name : SEM_ARQUIVO; caixa.classList.toggle('escolhido', !!input.files[0]); });
@@ -251,18 +250,18 @@
     $('form', el).addEventListener('submit', function (e) {
       e.preventDefault();
       var fc = $('[data-fonte="c"]', el), ff = $('[data-fonte="f"]', el), falta = [];
-      [[fc, 'a planilha de contratos'], [ff, 'a planilha de faturas do gateway']].forEach(function (x) {
+      [[ff, 'a planilha de faturas do gateway'], [fc, 'a planilha de contratos']].forEach(function (x) {
         if (!$('input[type="file"]', x[0]).files[0]) falta.push(x[1]);
       });
-      if (falta.length) { mostrarStatus('contratos', 'falha', 'Falta ' + falta.join(' e ') + '.'); return; }
+      if (falta.length) { mostrarStatus(aba, 'falha', 'Falta ' + falta.join(' e ') + '.'); return; }
       var btn = $('button[type="submit"]', e.target); btn.disabled = true;
       var mesSel = $('.sel-mes', e.target).value, anoSel = $('.sel-ano', e.target).value;
       var escolha = mesSel ? { mes: Number(mesSel), ano: Number(anoSel) } : null;
-      enviarContratosDuplo(fc, ff, escolha).then(function (ok) {
+      (aba === 'contratos' ? enviarContratosDuplo(fc, ff, escolha) : enviarArquivo(aba, $('input[type="file"]', ff).files[0], escolha, $('input[type="file"]', fc).files[0])).then(function (ok) {
         if (ok) {
           e.target.reset(); $('.sel-ano', e.target).value = String(new Date().getFullYear());
           $$('.fonte', el).forEach(function (f) { $('.arquivo-texto', f).textContent = SEM_ARQUIVO; $('.arquivo', f).classList.remove('escolhido'); });
-          estado.alvo.contratos = null; $('.alvo', el).hidden = true;
+          estado.alvo[aba] = null; $('.alvo', el).hidden = true;
         }
       }).then(function () { btn.disabled = false; });
     });
@@ -329,12 +328,15 @@
     var h = new Date(); return R.MESES_NOME[h.getMonth()] + ' ' + h.getFullYear() + ' – ' + nome;
   }
   /** Lê o arquivo do gateway, confere, gera e salva. Devolve true se deu certo. */
-  function enviarArquivo(aba, arq, escolha) {
-    var passo = passoDe(aba), resultado, nomeMes = nomeComMes(arq.name, escolha);
-    passo('Lendo e conferindo "' + arq.name + '"…');
-    return concluir(aba, arq.arrayBuffer().then(function (buf) {
+  function enviarArquivo(aba, arq, escolha, arqContratos) {
+    var passo = passoDe(aba), resultado, nomeMes = nomeComMes(arq.name, escolha), cwb = null;
+    passo('Lendo a planilha de contratos…');
+    return concluir(aba, (arqContratos ? arqContratos.arrayBuffer().then(function (b) { cwb = P.lerArquivo(arqContratos.name, b); }) : Promise.resolve()).then(function () {
+      passo('Lendo e conferindo "' + arq.name + '"…');
+      return arq.arrayBuffer();
+    }).then(function (buf) {
       return esperarTela().then(function () {
-        resultado = P.processar(aba, nomeMes, buf, new Date());
+        resultado = P.processar(aba, nomeMes, buf, new Date(), cwb);
         resultado.original = new Uint8Array(buf);
         passo('Salvando a planilha enviada e a gerada…');
         return salvarProcessamento(aba, arq.name, resultado, passo, '').then(function (reg) { return [reg, resultado]; });
