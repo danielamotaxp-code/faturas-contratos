@@ -111,6 +111,8 @@
           '<b>azul</b> = sem saldo no sistema, mas o XML mostra injeção ou saldo no mês → gerar com os valores do XML e depois abrir ouvidoria pedindo a fatura; <b>vermelho</b> = sem saldo e sem informação no XML → abrir ouvidoria contestando o saldo.</li>' +
         '<li><b>Colunas roxas – valores do XML para gerar a fatura:</b> filtre <b>"Gerar com os valores do XML?" = Sim</b> para ver quem tem injeção ou saldo no XML do mês (com ou sem saldo no sistema). Ao lado ficam, separados, o consumo, a injeção recebida, a energia compensada e os saldos do mês (XML grande) e o consumo e o valor da fatura da CEMIG do mês (XML pequeno).</li>' +
       '</ul>' +
+      '<h4>Legenda 3 – Ouvidoria indicada (nas duas auditorias)</h4>' +
+      '<p>Coluna <b>A</b>, fixa, para filtrar: <b>7 ou 8</b> (não aparece em nenhum XML – conferir a data do cadastro), <b>8 – Atraso de injeção</b> (no rateio com injeção zero), <b>9 – Injeção parcial</b> (injeção menor que o consumo do XML) e <b>6 – Fatura da CEMIG em atraso</b> (consumo no XML grande sem a fatura da CEMIG do mês; só marcada se os XMLs foram baixados depois do dia 10 do mês seguinte). Quando cabem duas, aparecem as duas. A última coluna explica o porquê.</p>' +
       '<h4>Contratos sem Faturas – Legenda 2</h4>' +
       '<p>Pintada nas colunas do cliente com a planilha do gateway: verde (fatura nos dois meses), amarelo/azul (fatura em um só mês; forte com saldo, fraco sem), roxo/lilás (boleto do mês cancelado e sem fatura no seguinte), laranja (injeção menor que o consumo ou zerada) e vermelho (sem fatura nos dois meses). Toda planilha gerada traz a nota com a data em que os XMLs foram baixados.</p>' +
 
@@ -476,6 +478,13 @@
       return '<span class="ax-chip" style="background:#' + x.cor + ';color:#' + x.letra + '" title="' + esc(x.texto) + '"><b>' + n(c2[x.nome]) + '</b> ' + esc(x.nome) + '</span>';
     }).join('') + '</div>';
   }
+  function chipsLeg3(c3) {
+    if (!c3) return '';
+    var cor = {}; AX.legenda3.forEach(function (x) { cor[x.nome] = x.cor; });
+    return '<div class="ax-chips"><span class="dica" style="margin:0 6px 0 0">Ouvidoria:</span>' + Object.keys(c3).sort(function (a, b) { return c3[b] - c3[a]; }).map(function (k) {
+      return '<span class="ax-chip" style="background:#' + (cor[k] || 'FFE699') + '"><b>' + n(c3[k]) + '</b> ' + esc(k) + '</span>';
+    }).join('') + '</div>';
+  }
   function renderResultadoVazio() { if (!est.gerando) $('#ax-resultado').innerHTML = ''; }
   function renderResultado() {
     var u = est.ultimo; if (!u) return;
@@ -486,7 +495,7 @@
       '<div class="card" style="margin-top:14px">' +
         '<div class="card-titulo"><span class="selo">✓</span><h3>' + esc(u.nome) + '</h3></div>' +
         '<p class="ajuda">' + n(r.auditadas) + ' linhas auditadas · mês de referência ' + AX.rotCurto(r.mes) + (r.tipo === 'faturas' ? ' (uso ' + AX.usoDe(r.mes) + ')' : ' (usos ' + AX.usoDe(r.mes) + ' e ' + AX.usoDe(AX.proximoMes(r.mes)) + ')') + (r.dataXml ? ' · XMLs baixados em ' + esc(r.dataXml) : '') + '.</p>' +
-        chipsMes(r.contagem, r.mes, r.tipo) + chipsLeg2(r.contagem2, r.mes, r.tipo) +
+        chipsMes(r.contagem, r.mes, r.tipo) + chipsLeg2(r.contagem2, r.mes, r.tipo) + chipsLeg3(r.contagem3) +
         '<ul class="ax-leg">' + r.classes.map(function (k) { return '<li><span class="ax-q" style="background:' + CORES[k] + '"></span>' + esc(T[k].titulo) + '</li>'; }).join('') + '</ul>' +
         (sub ? '<p class="dica" style="margin-top:6px"><b>Casos do amarelo:</b></p><ul class="ax-sub">' + sub + '</ul>' : '') +
         (gers ? '<p class="dica"><b>Geradores onde as instalações foram encontradas:</b> ' + gers + '</p>' : '') +
@@ -506,7 +515,7 @@
     var caminho = PASTA + res.mes + '/' + id + ' - ' + seguro(nome);
     var reg = { id: id, tipo: res.tipo, mes: res.mes, nome: nome, arquivo: caminho, quando: agora.toISOString(), quem: app.nome(),
       planilha: { nome: $('#ax-nome').value.trim(), link: est.planLink, aba: est.planAba, registro: est.reg ? est.reg.id : '' }, pasta: est.pastaNome,
-      dataXml: res.dataXml, gateway: res.gatewayNome, contagem2: res.contagem2,
+      dataXml: res.dataXml, gateway: res.gatewayNome, contagem2: res.contagem2, contagem3: res.contagem3,
       auditadas: res.auditadas, contagem: res.contagem, subAmarelo: res.subAmarelo, porGerador: res.porGerador, pastas: res.pastas };
     return repo.gravarBytes(caminho, bytes, 'Auditoria XML ' + AX.rotCurto(res.mes) + ' (' + app.nome() + ')').then(function () {
       return repo.atualizarJSON(IDX, [], function (lista) { lista.push(reg); return lista; }, 'Auditoria XML: índice (' + app.nome() + ')');
@@ -525,7 +534,7 @@
     lista.forEach(function (r) {
       if (r.mes !== mesAtual) { if (mesAtual) html += '</div>'; mesAtual = r.mes; html += '<h4 class="ax-mes-tit">' + esc(AX.rotLongo(r.mes)) + ' <span class="dica" style="margin:0">(' + (est.tipo === 'faturas' ? 'uso ' + AX.usoDe(r.mes) : 'usos ' + AX.usoDe(r.mes) + ' e ' + AX.usoDe(AX.proximoMes(r.mes))) + ')</span></h4><div class="ax-itens">'; }
       html += '<div class="ax-item" data-id="' + esc(r.id) + '"><div class="ax-item-txt"><b>' + esc(r.nome) + '</b><br><span class="dica" style="margin:0">' + esc(dataHora(r.quando)) + ' · ' + esc(r.quem || '') +
-        ' · ' + n(r.auditadas) + ' linhas' + (r.planilha && r.planilha.nome ? ' · planilha: ' + esc(r.planilha.nome) : '') + (r.pasta ? ' · pasta: ' + esc(r.pasta) : '') + (r.dataXml ? ' · XMLs de ' + esc(r.dataXml) : '') + '</span>' + chipsMes(r.contagem || {}, r.mes, r.tipo) + chipsLeg2(r.contagem2, r.mes, r.tipo) + '</div>' +
+        ' · ' + n(r.auditadas) + ' linhas' + (r.planilha && r.planilha.nome ? ' · planilha: ' + esc(r.planilha.nome) : '') + (r.pasta ? ' · pasta: ' + esc(r.pasta) : '') + (r.dataXml ? ' · XMLs de ' + esc(r.dataXml) : '') + '</span>' + chipsMes(r.contagem || {}, r.mes, r.tipo) + chipsLeg2(r.contagem2, r.mes, r.tipo) + chipsLeg3(r.contagem3) + '</div>' +
         '<div class="ax-item-bt"><button class="btn btn-peq" data-acao="baixar">⬇ Baixar</button>' +
         (r.google ? '<a class="btn btn-peq" target="_blank" rel="noopener" href="' + esc(r.google.link) + '">Abrir no Google</a>' : '<button class="btn btn-peq" data-acao="google">Criar no Google</button>') +
         '<button class="btn btn-peq btn-perigo" data-acao="excluir">Excluir</button></div></div>';
