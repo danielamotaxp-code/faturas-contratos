@@ -169,6 +169,7 @@
       $$('.abas button').forEach(function (x) { x.classList.toggle('ativa', x === b); });
       $$('.painel').forEach(function (p) { p.hidden = p.dataset.painel !== b.dataset.aba; });
       if (b.dataset.aba === 'auditoria-xml' && window.AuditoriaXMLTela) window.AuditoriaXMLTela.abrir();
+      if (b.dataset.aba === 'verif-ouv' && window.VerificacaoOuvidorias) window.VerificacaoOuvidorias.abrir();
     });
   });
 
@@ -1279,6 +1280,12 @@
     baixarBytes: baixarBytes, avisar: avisar,
     // planilhas geradas em Faturas Pendentes / Contratos sem Faturas (para a Auditoria XML escolher)
     registros: function () { return estado.registros || []; },
+    // Registro de protocolos da plataforma Ouvidorias Cemig (para a Verificação das ouvidorias)
+    registrosOuvidorias: function () {
+      if (!estado.repo) return Promise.reject(new Error('Entre na plataforma primeiro.'));
+      return new A.Repositorio(estado.repo.token, 'danielamotaxp-code/ouvidorias-cemig-dados').lerJSON('registros.json', { registros: [] })
+        .then(function (d) { return d.registros || []; });
+    },
     carregarRegistros: function () {
       if (!estado.repo) return Promise.resolve([]);
       return estado.repo.lerJSON(ARQ_INDICE, { registros: [] }).then(function (ind) { estado.registros = ind.registros || []; return estado.registros; });
