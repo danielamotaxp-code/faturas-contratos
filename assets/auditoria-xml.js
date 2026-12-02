@@ -133,8 +133,9 @@
   /** Legenda 2 (fatura no sistema da empresa) – mesmas cores da planilha de Faturas Pendentes. a = mês de referência, b = mês seguinte (ex.: OUT/2026, NOV/2026). */
   function LEGENDA2(a, b) {
     if (!b) return [ // Faturas Pendentes: o que fazer com a fatura que não foi gerada no mês a
-      { nome: 'Verde', cor: '00B050', letra: 'FFFFFF', texto: 'Tem saldo de geração (na última fatura do sistema): gerar a fatura de ' + a + ' manualmente, com o mesmo valor do mês passado, e depois abrir ouvidoria na CEMIG por não terem enviado a fatura.' },
-      { nome: 'Azul', cor: '0070C0', letra: 'FFFFFF', texto: 'Sem saldo de geração, mas o XML mostra injeção em ' + a + ': gerar a fatura manualmente com base na do mês passado e depois abrir ouvidoria na CEMIG pedindo a fatura do cliente.' },
+      { nome: 'Verde forte', cor: '00B050', letra: 'FFFFFF', texto: 'Tem saldo de geração (na última fatura do sistema) e o XML tem a informação de ' + a + ': gerar a fatura manualmente com os valores do XML (colunas roxas) e depois abrir ouvidoria na CEMIG por não terem enviado a fatura.' },
+      { nome: 'Verde fraco', cor: '99DFB9', letra: '000000', texto: 'Tem saldo de geração (na última fatura do sistema), mas o XML não tem a informação de ' + a + ': gerar a fatura manualmente com o mesmo valor do mês passado e depois abrir ouvidoria na CEMIG por não terem enviado a fatura.' },
+      { nome: 'Azul', cor: '0070C0', letra: 'FFFFFF', texto: 'Sem saldo de geração no sistema, mas o XML mostra injeção ou saldo em ' + a + ': gerar a fatura manualmente com os valores do XML (colunas roxas) e depois abrir ouvidoria na CEMIG pedindo a fatura do cliente.' },
       { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Sem saldo de geração e sem injeção em ' + a + ' no XML: não dá para gerar; abrir ouvidoria na CEMIG contestando o saldo.' }
     ];
     return [
@@ -217,8 +218,8 @@
       var temSaldo = ult.some(function (f) { return f.saldo > 0; });
       var base = ult.length ? 'Última fatura no sistema: ' + ult.map(function (f) { return rotCurto(f.mes) + ' (' + (f.status || 'sem status') + ') · valor R$ ' + br(f.valor) + ' · saldo ' + br0(f.saldo); }).join(' | ')
         : 'Nenhuma fatura anterior no sistema';
-      var kk = temSaldo ? 'Verde' : (injecaoXml ? 'Azul' : 'Vermelho');
-      return { nome: kk, texto: base + (kk === 'Azul' ? ' · injeção em ' + rotCurto(mes) + ' no XML: ' + br0(injecaoXml) + ' kWh' : '') };
+      var kk = temSaldo ? (injecaoXml ? 'Verde forte' : 'Verde fraco') : (injecaoXml ? 'Azul' : 'Vermelho');
+      return { nome: kk, texto: base + (injecaoXml ? ' · XML de ' + rotCurto(mes) + ': ' + br0(injecaoXml) + ' kWh' : ' · sem informação de ' + rotCurto(mes) + ' no XML') };
     }
     var a = rotCurto(mes), b = proximoMes(mes);
     var o = fats.filter(function (f) { return f.mes === mes; }), nv = b ? fats.filter(function (f) { return f.mes === b; }) : [];
@@ -358,7 +359,7 @@
       ['Classificação', 'C', 40, 'titulo', 1], ['Justificativa', 'C', 60, 'justificativa', 1],
       ['Injeção em ' + A + ' (uso ' + usoDe(mes) + ')', 'C', 14, 'refTem'], ['Recebimento ' + A + ' (kWh)', 'C', 14, 'refKwh']];
     if (!um) c.push(['Injeção em ' + B + ' (uso ' + usoDe(proximoMes(mes)) + ')', 'C', 14, 'segTem'], ['Recebimento ' + B + ' (kWh)', 'C', 14, 'segKwh']);
-    if (um) c.push(['Gerar com os valores do XML? (sem saldo no sistema, com injeção/saldo no XML)', 'G', 18, 'xGerar'],
+    if (um) c.push(['Gerar com os valores do XML? (o XML tem injeção ou saldo em ' + A + ')', 'G', 18, 'xGerar'],
       ['XML grande – Consumo ' + A + ' (kWh)', 'G', 13, 'xCons'], ['XML grande – Injeção recebida ' + A + ' (kWh)', 'G', 13, 'xRec'],
       ['XML grande – Energia compensada ' + A + ' (kWh)', 'G', 13, 'xComp'], ['XML grande – Saldo anterior (kWh)', 'G', 13, 'xSalAnt'], ['XML grande – Saldo atual (kWh)', 'G', 13, 'xSal'],
       ['XML pequeno – Consumo na fatura CEMIG de ' + A + ' (kWh)', 'G', 14, 'xFCons'], ['XML pequeno – Energia compensada na fatura CEMIG (kWh)', 'G', 14, 'xFKwh'],
@@ -380,7 +381,7 @@
       gArq: r.grande.arquivos.join('\n') || '—', gQuota: r.grande.quotas.join(' | ') || '—', gHist: r.grande.historico.join('\n') || '—',
       pArq: um(p.map(function (x) { return x.arq; })), pMes: um(p.map(function (x) { return x.mes; })), pEmis: um(p.map(function (x) { return x.emis; })), pVenc: um(p.map(function (x) { return x.venc; })),
       pKwh: um(p.map(function (x) { return x.kwh; })), pRs: um(p.map(function (x) { return x.rs; })), pTot: um(p.map(function (x) { return x.tot; })), pNf: um(p.map(function (x) { return x.nf; })),
-      xGerar: r.leg2 && r.leg2.nome === 'Azul' ? 'Sim' : 'Não',
+      xGerar: r.gx && r.gx.injecao ? 'Sim' : 'Não',
       xCons: r.gx && r.gx.tem ? r.gx.cons : '—', xRec: r.gx && r.gx.tem ? r.gx.rec : '—', xComp: r.gx && r.gx.tem ? r.gx.comp : '—',
       xSalAnt: r.gx && r.gx.tem ? r.gx.salAnt : '—', xSal: r.gx && r.gx.tem ? r.gx.sal : '—',
       xFCons: r.gx && r.gx.fCons != null ? r.gx.fCons : '—', xFKwh: r.gx && r.gx.fCons != null ? r.gx.fKwh : '—', xFTot: r.gx && r.gx.fTot != null ? r.gx.fTot : '—' };
@@ -459,7 +460,7 @@
       ['Colunas ' + faixa('C') + ' (cinza)', 'Classificação, justificativa, injeção em ' + A + (um ? '' : ' e ' + B) + ' (Sim/Não e kWh), primeiro mês de uso no rateio, último mês com injeção, gerador e onde foi encontrado.', null],
       ['Colunas ' + faixa('B') + ' (azul)', 'XML grande – Relatório GD dentro do zip do gerador: pasta/arquivo, quota e histórico de recebimento (kWh) por período de uso.', 'DDEBF7'],
       ['Colunas ' + faixa('S') + ' (verde)', 'XML pequeno – fatura do dia (_AAAAMMDD.xml): pasta/arquivo, mês da conta, emissão, vencimento, energia compensada (kWh e R$), valor total e nota fiscal.', 'E2EFDA']];
-    if (um) ler.push(['Colunas ' + faixa('G') + ' (roxo)', 'Valores do XML para gerar a fatura manualmente: "Gerar com os valores do XML?" = Sim quando o cliente não tem saldo no sistema, mas o XML mostra injeção ou saldo no mês (filtre por Sim). Do XML grande: consumo, injeção recebida, energia compensada, saldo anterior e atual do período de uso ' + usoDe(mes) + '. Do XML pequeno: consumo, energia compensada e valor da fatura da CEMIG do mês.', 'EDE3F5']);
+    if (um) ler.push(['Colunas ' + faixa('G') + ' (roxo)', 'Valores do XML para gerar a fatura manualmente: "Gerar com os valores do XML?" = Sim quando o XML mostra injeção ou saldo no mês, com ou sem saldo no sistema (filtre por Sim). Do XML grande: consumo, injeção recebida, energia compensada, saldo anterior e atual do período de uso ' + usoDe(mes) + '. Do XML pequeno: consumo, energia compensada e valor da fatura da CEMIG do mês.', 'EDE3F5']);
     if (temLeg2) ler.push(['Coluna ' + faixa('L') + ' (laranja)', 'Legenda 2 – de onde veio a cor das colunas do cliente: status da fatura no sistema, consumo, injeção, quanto faltou e saldo.', 'FCE4D6']);
     ler.push(['Vários meses ou faturas', 'Cada um fica numa linha dentro da célula, do mais recente para o mais antigo, na mesma ordem em todas as colunas.', null],
       ['Colunas fixas', 'As colunas do cliente até a Instalação ficam fixas ao rolar para o lado; o cabeçalho fica fixo ao rolar para baixo.', null]);
@@ -469,7 +470,7 @@
     negrito[L.length] = 1; L.push(['', 'Onde fica', 'Nas colunas fixas do cliente' + (temLeg2 ? ', pintada automaticamente com a planilha do gateway de pagamento' + (res.gatewayNome ? ' (' + res.gatewayNome + ')' : '') + '. A coluna "Legenda 2" (no final) mostra de onde veio cada cor.' : '. Sem a planilha do gateway, a equipe pinta à mão conferindo no sistema.')]);
     LEG2.forEach(function (x) { leg2[L.length] = x; L.push(['', x.nome, x.texto]); });
     if (!um) { negrito[L.length] = 1; L.push(['', 'Como ler', ORDEM_LEGENDA2]); }
-    else { negrito[L.length] = 1; L.push(['', 'Como ler', 'O saldo de geração é o da última fatura do cliente no sistema (o mês passado). A injeção do mês vem do XML grande (Relatório GD). Ordem: 1) verde (tem saldo); 2) azul (sem saldo, com injeção no XML); 3) vermelho (sem saldo e sem injeção).']); }
+    else { negrito[L.length] = 1; L.push(['', 'Como ler', 'O saldo de geração é o da última fatura do cliente no sistema (o mês passado). A informação do mês (injeção ou saldo) vem do XML grande (Relatório GD). Verde forte = tem saldo e tem XML; verde fraco = tem saldo, sem XML; azul = sem saldo, com XML; vermelho = sem saldo e sem XML.']); }
     negrito[L.length] = 1; L.push(['', 'Como pintar no Excel', COMO_PINTAR]);
     var wl = X.utils.aoa_to_sheet(L);
     for (var lr = 2; lr < L.length; lr++) {
