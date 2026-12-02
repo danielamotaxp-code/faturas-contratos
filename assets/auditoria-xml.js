@@ -134,18 +134,20 @@
   function LEGENDA2(a, b) {
     return [
       { nome: 'Verde', cor: '00B050', letra: 'FFFFFF', texto: 'Possui fatura em ' + a + ' e em ' + b + '.' },
-      { nome: 'Rosa', cor: 'FF66CC', letra: '000000', texto: 'Possui fatura só em ' + a + ' (não tem em ' + b + ').' },
-      { nome: 'Roxo', cor: '7030A0', letra: 'FFFFFF', texto: 'Possui fatura só em ' + b + ' (não tem em ' + a + ').' },
+      { nome: 'Rosa', cor: 'FF66CC', letra: '000000', texto: 'Possui fatura só em ' + a + ' (não tem em ' + b + ') · com saldo de geração.' },
+      { nome: 'Roxo', cor: '7030A0', letra: 'FFFFFF', texto: 'Possui fatura só em ' + a + ' (não tem em ' + b + ') · sem saldo de geração.' },
+      { nome: 'Azul-claro', cor: '9BC2E6', letra: '000000', texto: 'Possui fatura só em ' + b + ' (não tem em ' + a + ') · com saldo de geração.' },
+      { nome: 'Verde-claro', cor: 'C6E0B4', letra: '000000', texto: 'Possui fatura só em ' + b + ' (não tem em ' + a + ') · sem saldo de geração.' },
       { nome: 'Laranja', cor: 'FFC000', letra: '000000', texto: 'Possui fatura, mas sem a injeção de energia correta – o cliente não recebeu desconto (não teve injeção ou não voltou a ser conectado).' },
-      { nome: 'Amarelo', cor: 'FFFF00', letra: '000000', texto: 'Sem fatura, com saldo de geração.' },
-      { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Sem fatura, sem saldo de geração.' },
+      { nome: 'Amarelo', cor: 'FFFF00', letra: '000000', texto: 'Sem fatura · com saldo de geração.' },
+      { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Sem fatura · sem saldo de geração.' },
       { nome: 'Rosa-claro', cor: 'FFC1E3', letra: '000000', texto: 'Sem fatura em ' + b + ' · boleto de ' + a + ' cancelado · com saldo de geração. Pode receber boleto nas duas cooperativas.' },
       { nome: 'Lilás-claro', cor: 'D9C2EC', letra: '000000', texto: 'Sem fatura em ' + b + ' · boleto de ' + a + ' cancelado · sem saldo de geração. Poderia receber boleto nas duas cooperativas se surgir saldo.' },
       { nome: 'Azul', cor: '0070C0', letra: 'FFFFFF', texto: 'Em processo de conexão.' },
       { nome: 'Cinza', cor: 'A6A6A6', letra: '000000', texto: 'Em processo de desconexão.' }
     ];
   }
-  var ORDEM_LEGENDA2 = 'Se o cliente se encaixar em mais de um caso, vale a primeira cor desta ordem: 1) cinza (desconexão) e azul (conexão); 2) rosa-claro e lilás-claro (boleto cancelado); 3) laranja (sem a injeção correta); 4) verde, rosa e roxo (fatura nos meses); 5) amarelo e vermelho (sem fatura).';
+  var ORDEM_LEGENDA2 = 'Se o cliente se encaixar em mais de um caso, vale a primeira cor desta ordem: 1) cinza (desconexão) e azul (conexão); 2) rosa-claro e lilás-claro (boleto cancelado); 3) laranja (sem a injeção correta); 4) verde, rosa, roxo, azul-claro e verde-claro (fatura nos meses); 5) amarelo e vermelho (sem fatura).';
 
   function textosClasses(mes) {
     var a = rotCurto(mes), b = rotCurto(proximoMes(mes)), ua = usoDe(mes), ub = usoDe(proximoMes(mes));
