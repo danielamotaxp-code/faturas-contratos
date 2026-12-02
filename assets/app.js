@@ -4,19 +4,19 @@
   var A = window.Armazenamento, R = window.Regras, P = window.Planilhas;
   var USUARIOS_PADRAO = [['daniela', 'Daniela'], ['paula', 'Paula'], ['ytala', 'Ytala']];
   var ARQ_INDICE = 'dados/indice.json', ARQ_HIST = 'dados/historico.json', ARQ_CLIENTES = 'dados/clientes.json';
-  var estado = { chaveGoogle: '', clientIdGoogle: '', modo: { faturas: 'link', contratos: 'link' }, alvo: {}, repo: null, nome: '', cofre: null, registros: [], progresso: null, progAba: 'faturas', progPeriodo: 'semanal' };
+  var estado = { chaveGoogle: '', clientIdGoogle: '', modo: { faturas: 'arquivo', contratos: 'arquivo' }, alvo: {}, repo: null, nome: '', cofre: null, registros: [], progresso: null, progAba: 'faturas', progPeriodo: 'semanal' };
 
   var TEXTOS = {
     faturas: {
       selo: '1',
       titulo: 'Faturas Pendentes',
-      ajuda: 'Cole o link da planilha de faturas do mês no Google (ex.: <b>Clientes Não Faturados – OUT 2026</b>) ou envie o arquivo. O mês é lido do <b>nome da planilha</b> e a <b>semana</b> pela data do envio (ou a que vocês escolherem). Entram só os <b>últimos 3 meses</b>. A plataforma gera uma planilha nova com as semanas do mês: clientes com fatura do mês ficam em <b>azul</b> (todas as linhas) e os que ainda não têm ficam em <b>branco</b>.',
+      ajuda: 'Envie o arquivo Excel com <b>as faturas do gateway de pagamento</b> (a exportação do sistema, ex.: <b>fatura_20261202160607.xlsx</b>). Escolha o mês e o ano (ou deixe automático, pelo nome do arquivo); a <b>semana</b> vem da data do envio (ou a que vocês escolherem). Entram só os <b>últimos 3 meses</b>. A plataforma gera uma planilha nova com as semanas do mês: clientes com fatura do mês ficam em <b>azul</b> (todas as linhas) e os que ainda não têm ficam em <b>branco</b>.',
       rotTotal: 'instalações', rotCom: 'com fatura do mês', rotSem: 'sem fatura (gerar)'
     },
     contratos: {
       selo: '2',
       titulo: 'Contratos sem Faturas',
-      ajuda: 'Cole o link da planilha do Google (ou envie o arquivo) com as abas <b>Contratos – Semana N</b> e <b>Faturas – Semana N</b> (gateway de pagamento), ex.: <b>Contratos e Faturas – OUT 2026</b>. A plataforma compara as duas pela instalação e gera uma planilha nova só com os clientes que têm contrato com a WattWise e não têm fatura gerada.',
+      ajuda: 'Envie <b>duas planilhas</b>: a de <b>contratos</b> e a de <b>faturas do gateway de pagamento</b> (a exportação do sistema, ex.: <b>fatura_20261202160607.xlsx</b>). Os dois em arquivo Excel. A plataforma compara as duas pela instalação e gera uma planilha nova só com os clientes que têm contrato com a WattWise e não têm fatura gerada no mês.',
       rotTotal: 'contratos', rotCom: 'com fatura', rotSem: 'sem fatura'
     }
   };
@@ -183,20 +183,18 @@
       '<div class="card">' +
         '<div class="card-titulo"><span class="selo">' + t.selo + '</span><h2>' + t.titulo + '</h2></div>' +
         '<p class="ajuda">' + t.ajuda + '</p>' +
-        '<div class="segmentado modo"><button type="button" data-modo="link" class="ativo">Link do Google Planilhas</button>' +
-          '<button type="button" data-modo="arquivo">Arquivo (.xlsx)</button></div>' +
+
         '<form class="envio">' +
-          '<input class="campo campo-link" type="url" placeholder="Cole o link da planilha do Google (https://docs.google.com/spreadsheets/d/...)" aria-label="Link da planilha do Google">' +
-          '<label class="arquivo" hidden><input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv">' +
-            '<span class="arquivo-texto">' + SEM_ARQUIVO + '</span></label>' +
+          (aba === 'contratos' ? htmlFonte('c', '1. Planilha de contratos') + htmlFonte('f', '2. Planilha de faturas (gateway de pagamento)') :
+          '<label class="arquivo"><input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv">' +
+            '<span class="arquivo-texto">' + SEM_ARQUIVO + '</span></label>') +
           '<label class="semana">Semana <select class="campo sel-semana">' + opcoes + '</select></label>' +
           '<label class="semana">Mês <select class="campo sel-mes"><option value="">Automático (pelo nome; se não tiver, o mês atual)</option>' +
             MESES.map(function (m, i) { return '<option value="' + (i + 1) + '">' + m + '</option>'; }).join('') + '</select></label>' +
           '<label class="semana">Ano <select class="campo sel-ano">' + [-1, 0, 1].map(function (d) { var a = new Date().getFullYear() + d; return '<option value="' + a + '"' + (d === 0 ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label>' +
           '<button class="btn btn-primario" type="submit">Gerar planilha</button>' +
         '</form>' +
-        '<p class="dica dica-link">A planilha precisa estar em <b>Compartilhar → Acesso geral → Qualquer pessoa com o link (Leitor)</b>. Escolha o mês e o ano, ou deixe automático (lido do nome da planilha).</p>' +
-        '<p class="dica dica-arquivo" hidden>O arquivo pode ter qualquer nome: escolha o mês e o ano. Com o Google conectado, a semana entra também na planilha do Google do mês.</p>' +
+        '<p class="dica">' + (aba === 'contratos' ? 'Os arquivos podem ter qualquer nome. O mês vem do nome da planilha de contratos ou do mês/ano escolhidos.' : 'O arquivo pode ter qualquer nome: escolha o mês e o ano, ou deixe automático (lido do nome do arquivo).') + '</p>' +
         '<p class="alvo" hidden></p>' +
         '<div class="status" hidden></div>' +
       '</div>' +
@@ -208,6 +206,7 @@
         '<div class="lista"><p class="vazio">Carregando…</p></div>' +
       '</div>';
 
+    if (aba === 'contratos') { ligarContratos(el); return; }
     var input = $('form input[type="file"]', el), rotulo = $('.arquivo-texto', el), caixa = $('.arquivo', el);
     input.addEventListener('change', function () {
       rotulo.textContent = input.files[0] ? input.files[0].name : SEM_ARQUIVO;
@@ -216,28 +215,17 @@
     ['dragover', 'dragenter'].forEach(function (ev) { caixa.addEventListener(ev, function () { caixa.classList.add('arrastando'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { caixa.addEventListener(ev, function () { caixa.classList.remove('arrastando'); }); });
 
-    $$('.modo button', el).forEach(function (b) {
-      b.addEventListener('click', function () {
-        estado.modo[aba] = b.dataset.modo;
-        $$('.modo button', el).forEach(function (x) { x.classList.toggle('ativo', x === b); });
-        var link = b.dataset.modo === 'link';
-        $('.campo-link', el).hidden = !link; caixa.hidden = link;
-        $('.dica-link', el).hidden = !link; $('.dica-arquivo', el).hidden = link;
-      });
-    });
-
     $('form', el).addEventListener('submit', function (e) {
       e.preventDefault();
-      var porLink = estado.modo[aba] === 'link', link = $('.campo-link', el).value.trim();
-      if (porLink ? !link : !input.files[0]) {
-        mostrarStatus(aba, 'falha', porLink ? 'Cole o link da planilha do Google.' : 'Escolha o arquivo da planilha.');
+      if (!input.files[0]) {
+        mostrarStatus(aba, 'falha', 'Escolha o arquivo Excel com as faturas do gateway de pagamento.');
         return;
       }
       var btn = $('button[type="submit"]', e.target);
       btn.disabled = true;
       var semana = $('.sel-semana', e.target).value, mesSel = $('.sel-mes', e.target).value, anoSel = $('.sel-ano', e.target).value;
       var escolha = mesSel ? { mes: Number(mesSel), ano: Number(anoSel) } : null;
-      (porLink ? enviarLink(aba, link, semana, escolha) : enviarArquivo(aba, input.files[0], semana, escolha)).then(function (ok) {
+      enviarArquivo(aba, input.files[0], semana, escolha).then(function (ok) {
         if (ok) {
           e.target.reset(); $('.sel-ano', e.target).value = String(new Date().getFullYear()); rotulo.textContent = SEM_ARQUIVO; caixa.classList.remove('escolhido');
           estado.alvo[aba] = null; $('.alvo', el).hidden = true;
@@ -246,6 +234,88 @@
     });
 
     $('[data-acao="atualizar"]', el).addEventListener('click', carregarLista);
+  }
+
+  /* ---------- Contratos sem Faturas: duas planilhas (contratos + faturas do gateway) ---------- */
+  function htmlFonte(id, titulo) {
+    return '<div class="fonte" data-fonte="' + id + '"><b>' + titulo + '</b>' +
+      '<label class="arquivo"><input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv">' +
+      '<span class="arquivo-texto">' + SEM_ARQUIVO + '</span></label></div>';
+  }
+
+  function ligarContratos(el) {
+    $$('.fonte', el).forEach(function (f) {
+      var input = $('input[type="file"]', f), rot = $('.arquivo-texto', f), caixa = $('.arquivo', f);
+      input.addEventListener('change', function () { rot.textContent = input.files[0] ? input.files[0].name : SEM_ARQUIVO; caixa.classList.toggle('escolhido', !!input.files[0]); });
+      ['dragover', 'dragenter'].forEach(function (ev) { caixa.addEventListener(ev, function () { caixa.classList.add('arrastando'); }); });
+      ['dragleave', 'drop'].forEach(function (ev) { caixa.addEventListener(ev, function () { caixa.classList.remove('arrastando'); }); });
+    });
+    $('form', el).addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fc = $('[data-fonte="c"]', el), ff = $('[data-fonte="f"]', el), falta = [];
+      [[fc, 'a planilha de contratos'], [ff, 'a planilha de faturas do gateway']].forEach(function (x) {
+        if (!$('input[type="file"]', x[0]).files[0]) falta.push(x[1]);
+      });
+      if (falta.length) { mostrarStatus('contratos', 'falha', 'Falta ' + falta.join(' e ') + '.'); return; }
+      var btn = $('button[type="submit"]', e.target); btn.disabled = true;
+      var semana = $('.sel-semana', e.target).value, mesSel = $('.sel-mes', e.target).value, anoSel = $('.sel-ano', e.target).value;
+      var escolha = mesSel ? { mes: Number(mesSel), ano: Number(anoSel) } : null;
+      enviarContratosDuplo(fc, ff, semana, escolha).then(function (ok) {
+        if (ok) {
+          e.target.reset(); $('.sel-ano', e.target).value = String(new Date().getFullYear());
+          $$('.fonte', el).forEach(function (f) { $('.arquivo-texto', f).textContent = SEM_ARQUIVO; $('.arquivo', f).classList.remove('escolhido'); });
+          estado.alvo.contratos = null; $('.alvo', el).hidden = true;
+        }
+      }).then(function () { btn.disabled = false; });
+    });
+    $('[data-acao="atualizar"]', el).addEventListener('click', carregarLista);
+  }
+
+  /** Lê o arquivo Excel escolhido e devolve { wb, nome }. */
+  function lerFonte(f) {
+    var arq = $('input[type="file"]', f).files[0];
+    return arq.arrayBuffer().then(function (buf) { return { wb: P.lerArquivo(arq.name, buf), nome: arq.name }; });
+  }
+
+  /** Escolhe a aba certa de cada planilha e monta um livro com "Contratos - Semana N" e "Faturas - Semana N". */
+  function juntarContratosFaturas(c, f, semana) {
+    function escolher(wb, re, tipo) {
+      var nomes = wb.SheetNames.filter(function (n) { return !/sem\s*fatura/.test(R.normalizar(n)); });
+      var doTipo = nomes.filter(function (n) { return re.test(R.normalizar(n)); });
+      if (doTipo.length > 1) { var s = doTipo.filter(function (n) { return R.normalizar(n).indexOf('semana ' + semana) >= 0; })[0]; if (s) return s; }
+      return doTipo[doTipo.length - 1] || nomes[0];
+    }
+    var abaC = escolher(c.wb, /contrat/), abaF = escolher(f.wb, /fatur|gateway|pagamento/);
+    var wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, c.wb.Sheets[abaC], 'Contratos - Semana ' + semana);
+    window.XLSX.utils.book_append_sheet(wb, f.wb.Sheets[abaF], 'Faturas - Semana ' + semana);
+    return { wb: wb, abaC: abaC, abaF: abaF };
+  }
+
+  function enviarContratosDuplo(fc, ff, semana, escolha) {
+    var aba = 'contratos', passo = passoDe(aba), sem = semanaDoEnvio(semana), c, f, nomeMes, junto, resultado;
+    passo('Lendo a planilha de contratos…');
+    return concluir(aba, lerFonte(fc).then(function (x) {
+      c = x; passo('Lendo a planilha de faturas do gateway…');
+      return lerFonte(ff);
+    }).then(function (x) {
+      f = x; nomeMes = nomeComMes(c.nome, escolha);
+      passo('Juntando as semanas anteriores do mês…');
+      return carregarAnteriores(aba, R.mesDoNome(nomeMes), sem);
+    }).then(function (anteriores) {
+      passo('Comparando contratos e faturas (Semana ' + sem + ')…');
+      return esperarTela().then(function () {
+        junto = juntarContratosFaturas(c, f, sem);
+        resultado = P.processarLivro(aba, nomeMes, junto.wb, sem, anteriores);
+        resultado.origemWb = function () { return junto.wb; };
+        resultado.abaOrigem = c.nome + ' (' + junto.abaC + ') + ' + f.nome + ' (' + junto.abaF + ')';
+        conferirAlvo(aba, resultado);
+        resultado.original = P.gravar(junto.wb);
+        var nomeEnviada = 'Contratos e Faturas – ' + resultado.mes.rotulo + ' – Semana ' + sem + '.xlsx';
+        passo('Salvando a cópia das duas planilhas e a planilha gerada…');
+        return salvarProcessamento(aba, nomeEnviada, resultado, passo, '').then(function (reg) { return [reg, resultado]; });
+      });
+    }));
   }
 
   function mostrarStatus(aba, tipo, html) {
@@ -370,8 +440,6 @@
   function concluir(aba, promessa) {
     var t = TEXTOS[aba], resultado;
     return promessa.then(function (par) {
-      return paraPlanilhaDoMes(aba, par[0], par[1]).then(function () { return par; });
-    }).then(function (par) {
       var reg = par[0]; resultado = par[1];
       var st = mostrarStatus(aba, 'ok', '<b>' + esc(reg.nomeGerado) + '</b> gerada. Semana ' + esc(reg.semana) + ': ' +
         num(reg.semFatura) + ' ' + t.rotSem + ' de ' + num(reg.total) + ' ' + t.rotTotal + '. ' +
@@ -579,6 +647,8 @@
 
       '<button class="btn btn-peq" data-baixar="' + esc(r.caminhoOrigem) + '" data-nome="' + esc(r.nomeOrigem) + '">Baixar enviada</button>' +
       '<button class="btn btn-peq btn-primario" data-baixar="' + esc(r.caminhoGerado) + '" data-nome="' + esc(r.nomeGerado + '.xlsx') + '">Baixar gerada</button>' +
+      (r.aba === 'contratos' ? (r.linkGoogle ? '<a class="btn btn-peq" href="' + esc(r.linkGoogle) + '" target="_blank" rel="noopener">Abrir no Google</a>'
+        : '<button class="btn btn-peq" data-google="' + esc(r.id) + '" title="Cria uma cópia da planilha gerada no seu Google Drive e abre">Abrir no Google</button>') : '') +
       '<button class="btn btn-peq btn-perigo" data-excluir="' + esc(r.id) + '">Excluir</button>' +
       '</div></div>';
   }
@@ -607,9 +677,7 @@
           (lista.length ? lista.map(function (r) { return itemHtml(r, t); }).join('') : '<p class="semana-vazia">Nenhuma planilha nesta semana.</p>') +
           '</div>';
       }
-      var pm = (estado.meses || {})[mes];
-      var google = '<div class="mes-google">' + (pm ? '📗 <b>Planilha do Google de ' + esc(rotuloMes(mes)) + '</b> (todas as semanas, uma aba por semana): <a class="btn btn-peq btn-primario" href="' + esc(pm.link) + '" target="_blank" rel="noopener">Abrir no Google</a>'
-        : 'Este mês ainda não tem planilha do Google. <button class="btn btn-peq" type="button" data-criar-mes="' + esc(mes) + '">Criar a planilha do Google de ' + esc(rotuloMes(mes)) + '</button> <small>(precisa do Google conectado; entram as semanas já enviadas)</small>') + '</div>';
+      var google = ''; // só arquivo Excel: sem planilha do Google do mês
       return '<details class="mes"' + (i === 0 ? ' open' : '') + '><summary>' + esc(rotuloMes(mes)) +
         '<small>' + itens.length + (itens.length === 1 ? ' planilha' : ' planilhas') + '</small></summary>' + google + semanas + '</details>';
     }).join('');
@@ -635,6 +703,26 @@
           .catch(function (e) { avisar('Não consegui criar: ' + e.message); b.disabled = false; });
       });
     });
+    // Abrir no Google: cria uma cópia da planilha gerada no Google Drive de quem clicou (só na 1ª vez) e abre
+    $$('[data-google]', el).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var reg = estado.registros.filter(function (r) { return r.id === b.dataset.google; })[0];
+        if (!reg) return;
+        if (!window.Google.conectado()) { avisar('Clique em "Entrar com Google" (no topo) e depois em "Abrir no Google" de novo.'); return; }
+        var jan = window.open('', '_blank'); // abre já, para o navegador não bloquear
+        b.disabled = true; b.textContent = 'Criando no Google…';
+        estado.repo.lerBytes(reg.caminhoGerado).then(function (bytes) {
+          return window.Google.enviarExcelComoPlanilha(bytes, reg.nomeGerado);
+        }).then(function (g) {
+          if (jan) jan.location = g.link; else window.open(g.link, '_blank');
+          return estado.repo.atualizarJSON(ARQ_INDICE, { registros: [] }, function (ind) {
+            (ind.registros || []).forEach(function (r) { if (r.id === reg.id) r.linkGoogle = g.link; });
+            return ind;
+          }, 'Índice: planilha gerada aberta no Google (' + estado.nome + ')');
+        }).then(function (ind) { estado.registros = ind.registros; renderListas(); })
+          .catch(function (e) { if (jan) jan.close(); avisar('Não consegui abrir no Google: ' + e.message); b.disabled = false; b.textContent = 'Abrir no Google'; });
+      });
+    });
     $$('[data-inserir]', el).forEach(function (b) {
       b.addEventListener('click', function () {
         var painel = $('[data-painel="' + aba + '"]');
@@ -644,7 +732,7 @@
         var alvo = $('.alvo', painel);
         alvo.hidden = false;
         alvo.innerHTML = 'Inserindo na <b>Semana ' + esc(b.dataset.inserir) + '</b> de <b>' + esc(rotuloMes(b.dataset.mes)) +
-          '</b>. Cole o link ou escolha o arquivo e clique em Gerar planilha. <button type="button" class="btn btn-link">Cancelar</button>';
+          '</b>. Escolha o arquivo e clique em Gerar planilha. <button type="button" class="btn btn-link">Cancelar</button>';
         $('button', alvo).addEventListener('click', function () { estado.alvo[aba] = null; alvo.hidden = true; $('form .sel-semana', painel).value = ''; $('form .sel-mes', painel).value = ''; });
         $('.card', painel).scrollIntoView({ behavior: 'smooth', block: 'start' });
         var campo = estado.modo[aba] === 'link' ? $('.campo-link', painel) : null;
@@ -890,7 +978,7 @@
     if (window.Google.conectado()) { window.Google.sair(); atualizarConfigGoogle(); avisar('Google desconectado.'); return; }
     window.Google.entrar(estado.clientIdGoogle).then(function () {
       atualizarConfigGoogle();
-      avisar('Google conectado. Agora a plataforma atualiza a planilha direto no link.');
+      avisar('Google conectado. Agora dá para abrir as planilhas geradas no Google.');
     }).catch(function (err) { avisar(err.message); });
   });
   function salvarConfigGoogle(mudar) {
