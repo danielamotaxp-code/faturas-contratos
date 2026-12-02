@@ -619,7 +619,7 @@
     casos.forEach(function (x) { corL[L.length] = 'amarelo2'; L.push(['', x[0], x[1]]); });
     L.push([]); cinza[L.length] = 1; L.push(['', 'Como ler as colunas', '']);
     var letra = function (c) { return X.utils.encode_col(c); };
-    function faixa(g) { var i0 = -1, i1 = -1; cols.forEach(function (c, i) { if (c[1] === g) { if (i0 < 0) i0 = i; i1 = i; } }); return letra((um ? 2 : 1) + nOrig + i0) + (i1 > i0 ? ' a ' + letra((um ? 2 : 1) + nOrig + i1) : ''); } // a coluna A é a Legenda 3 (e a B, nas faturas, é a caixa Gerada)
+    function faixa(g) { var i0 = -1, i1 = -1; cols.forEach(function (c, i) { if (c[1] === g) { if (i0 < 0) i0 = i; i1 = i; } }); return letra(2 + nOrig + i0) + (i1 > i0 ? ' a ' + letra(2 + nOrig + i1) : ''); } // a coluna A é a Legenda 3 e a B é a caixa Gerada
     var ler = [['Mês = período de uso', A + ' = período de uso ' + usoDe(mes) + (um ? '' : ' · ' + B + ' = período de uso ' + usoDe(proximoMes(mes))) + ' (Relatório GD).', null],
       ['Colunas ' + faixa('C') + ' (cinza)', 'Classificação, justificativa, injeção em ' + A + (um ? '' : ' e ' + B) + ' (Sim/Não e kWh), primeiro mês de uso no rateio, último mês com injeção, gerador e onde foi encontrado.', null],
       ['Colunas ' + faixa('B') + ' (azul)', 'XML grande – Relatório GD dentro do zip do gerador: pasta/arquivo, quota e histórico de recebimento (kWh) por período de uso.', 'DDEBF7'],
@@ -627,7 +627,7 @@
     ler.push(['Colunas ' + faixa('G') + ' (roxo)', 'Valores do XML para gerar a fatura manualmente' + (um ? '' : ', um bloco para ' + A + ' e outro para ' + B) + ': "Gerar fatura … com os valores do XML?" = Sim quando o XML mostra injeção ou saldo no mês e não há fatura desse mês no sistema (filtre por Sim). Do XML grande: consumo, injeção recebida, energia compensada, saldo anterior e atual do período de uso (consumo, compensação e saldos são do cliente e não se somam entre geradores; a injeção soma). Do XML pequeno: consumo, energia compensada e valor da fatura da CEMIG do mês.', 'EDE3F5']);
     if (temLeg2) ler.push(['Coluna ' + faixa('L') + ' (laranja)', 'Legenda 2 – de onde veio a cor das colunas do cliente: status da fatura no sistema, consumo, injeção, quanto faltou e saldo.', 'FCE4D6']);
     ler.push(['Vários meses ou faturas', 'Cada um fica numa linha dentro da célula, do mais recente para o mais antigo, na mesma ordem em todas as colunas.', null],
-      ['Colunas fixas', (um ? 'A coluna B (Fatura gerada manualmente?) tem a caixa ☐ Não gerada / ☑ Gerada só nas linhas que precisam ser geradas manualmente (Legenda 2 verde forte, verde fraco e azul); nas outras fica "—". Ao gerar, troque para ☑ Gerada (a célula fica verde). Numa auditoria revisada, as marcadas continuam marcadas. ' : '') + 'A coluna A (Legenda 3 – Ouvidoria indicada) e as colunas do cliente até a Instalação ficam fixas ao rolar para o lado; o cabeçalho fica fixo ao rolar para baixo.', null]);
+      ['Colunas fixas', ('A coluna B (Fatura gerada manualmente?) tem a caixa ☐ Não gerada / ☑ Gerada só nas linhas que precisam ser geradas manualmente (' + (um ? 'Legenda 2 verde forte, verde fraco e azul' : '"Gerar fatura … com os valores do XML?" = Sim em algum mês') + '); nas outras fica "—". Ao gerar, troque para ☑ Gerada (a célula fica verde). Numa auditoria revisada, as marcadas continuam marcadas. ') + 'A coluna A (Legenda 3 – Ouvidoria indicada) e as colunas do cliente até a Instalação ficam fixas ao rolar para o lado; o cabeçalho fica fixo ao rolar para baixo.', null]);
     ler.forEach(function (x) { if (x[2]) corL[L.length] = 'col:' + x[2]; negrito[L.length] = 1; L.push(['', x[0], x[1]]); });
     var leg2 = {};
     L.push([]); cinza[L.length] = 1; L.push(['', um ? 'Legenda 2 – O que fazer com a fatura pendente' : 'Legenda 2 – Fatura no sistema da empresa', '']);
@@ -662,13 +662,13 @@
     X.utils.book_append_sheet(wb, wl, 'Legenda');
 
     /* Dados – coluna A = Legenda 3 (ouvidoria indicada), fixa; depois as colunas originais e as novas */
-    var O = um ? 2 : 1, cor3 = {}, caixas = [];
+    var O = 2, cor3 = {}, caixas = [];
     var PODE_GERAR = { 'Verde forte': 1, 'Verde fraco': 1, 'Azul': 1 }; LEGENDA3.forEach(function (x) { cor3[x.nome] = x.cor; });
     var ws = {}, linhasAltura = [{ hpt: 60 }], nCli = colunasCliente(plan);
     cols = cols.concat([['Legenda 3 – Abrir a ouvidoria a partir de', 'O', 14, 'ouvAbrir'], ['Legenda 3 – Por que essa ouvidoria', 'O', 55, 'ouvTexto', 1]]);
     ws[enc({ r: 0, c: 0 })] = { t: 's', v: 'Legenda 3 – Ouvidoria indicada', s: { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { patternType: 'solid', fgColor: { rgb: CAB.O } },
       alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border: BORDAS } };
-    if (um) ws[enc({ r: 0, c: 1 })] = { t: 's', v: 'Fatura gerada manualmente?', s: { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { patternType: 'solid', fgColor: { rgb: '7030A0' } },
+    ws[enc({ r: 0, c: 1 })] = { t: 's', v: 'Fatura gerada manualmente?', s: { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { patternType: 'solid', fgColor: { rgb: '7030A0' } },
       alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border: BORDAS } };
     plan.cab.forEach(function (h, c) { ws[enc({ r: 0, c: c + O })] = { t: 's', v: h, s: { font: { bold: true }, alignment: { vertical: 'center', wrapText: true }, border: BORDAS } }; });
     cols.forEach(function (cdef, j) {
@@ -687,8 +687,8 @@
         if (l2 && c < nCli) { cel.s.fill = { patternType: 'solid', fgColor: { rgb: l2.cor } }; cel.s.font = { color: { rgb: l2.letra } }; cel.s.border = BORDAS; }
         ws[enc({ r: r, c: c + O })] = cel;
       });
-      if (um) {
-        var precisa = res_i && (res_i.leg2 ? PODE_GERAR[res_i.leg2.nome] : (res_i.gxs || []).some(function (g) { return g && g.gerar === 'Sim'; }));
+      {
+        var precisa = res_i && (um && res_i.leg2 ? PODE_GERAR[res_i.leg2.nome] : (res_i.gxs || []).some(function (g) { return g && g.gerar === 'Sim'; }));
         var jaGerou = precisa && plan.geradas && plan.geradas[chaveLinha(plan, linha)];
         if (precisa) caixas.push(enc({ r: r, c: 1 }));
         ws[enc({ r: r, c: 1 })] = { t: 's', v: precisa ? (jaGerou ? '☑ Gerada' : '☐ Não gerada') : '—', s: { border: BORDAS, font: { bold: !!precisa, color: { rgb: precisa ? '000000' : '808080' } },
@@ -719,7 +719,7 @@
       var m = String(h).length; plan.linhas.slice(0, 300).forEach(function (l) { m = Math.max(m, String(l[c] == null ? '' : l[c]).length); });
       return { wch: Math.min(40, Math.max(8, m + 2)) };
     });
-    ws['!cols'] = [{ wch: 26 }].concat(um ? [{ wch: 16 }] : [], largOrig, cols.map(function (c) { return { wch: c[2] }; }));
+    ws['!cols'] = [{ wch: 26 }, { wch: 16 }].concat(largOrig, cols.map(function (c) { return { wch: c[2] }; }));
     ws['!freeze'] = { xSplit: O + (plan.idx.inst >= 0 ? plan.idx.inst : Math.min(3, nOrig - 1)) + 1, ySplit: 1 };
     X.utils.book_append_sheet(wb, ws, abaDados);
     res._caixas = { aba: wb.SheetNames.length, celulas: caixas, faixa: 'B2:B' + (plan.linhas.length + 1) };
