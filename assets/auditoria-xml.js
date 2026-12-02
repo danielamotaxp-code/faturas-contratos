@@ -156,6 +156,7 @@
     { cod: '8', nome: '8 – Atraso de injeção', cor: 'F8CBAD', texto: 'Está no rateio do gerador, mas a injeção recebida no mês é zero.' },
     { cod: '9', nome: '9 – Injeção iniciou de forma parcial', cor: 'FFE699', texto: 'Teve injeção no mês, mas menor que o consumo do cliente no XML.' },
     { cod: '6', nome: '6 – Fatura da CEMIG em atraso', cor: 'BDD7EE', texto: 'Tem consumo no XML grande, mas a fatura da CEMIG do mês não está nos XMLs pequenos (só é marcada se os XMLs foram baixados depois do dia 10 do mês seguinte).' },
+    { cod: '-', nome: 'Aguardando o consumo no XML', cor: 'D9D9D9', texto: 'Teve injeção, mas o consumo do mês ainda está zerado no XML (a leitura ainda não foi processada pela CEMIG). Conferir de novo com um XML mais novo.' },
     { cod: '', nome: 'Nenhuma', cor: 'E2EFDA', texto: 'Teve injeção que cobre o consumo e, quando já devia ter saído, a fatura da CEMIG do mês.' }
   ];
   function dataOrdXml(d) { var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ''); return m ? m[3] + m[2] + m[1] : ''; }
@@ -172,7 +173,11 @@
     }
     var a = gxs[0], lim = proximoMes(a.mes).replace('-', '') + '10', dx = dataOrdXml(dataXml);
     if (a.tem && a.cons > 0 && a.fCons == null && dx && dx > lim) { cods.push('6'); txt.push('Consumo de ' + br0(a.cons) + ' kWh em ' + a.rot + ' no XML grande, sem a fatura da CEMIG de ' + a.rot); }
-    if (!cods.length) return { cods: [], nome: 'Nenhuma', texto: 'Injeção cobre o consumo.' };
+    if (!cods.length) {
+      var ult = comInj.length ? comInj[comInj.length - 1] : null;
+      if (ult && !(ult.cons > 0)) return { cods: [], nome: 'Aguardando o consumo no XML', texto: 'Injeção de ' + ult.rot + ': ' + br0(ult.rec) + ' kWh, mas o consumo de ' + ult.rot + ' ainda está zerado no XML.' };
+      return { cods: [], nome: 'Nenhuma', texto: 'Injeção cobre o consumo.' };
+    }
     var nomes = cods.map(function (c) { return LEGENDA3.filter(function (x) { return x.cod === c; })[0].nome; });
     return { cods: cods, nome: nomes.join(' + '), texto: txt.join('. ') + '.' };
   }
