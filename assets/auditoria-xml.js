@@ -107,6 +107,10 @@
     if (h < 0) return null;
     var cab = (matriz[h] || []).map(function (c) { return c == null ? '' : String(c); });
     while (cab.length && !cab[cab.length - 1]) cab.pop();
+    // auditoria já gerada: a coluna A é a Legenda 3 – tira para ficar só com as colunas originais
+    var ini = /^legenda 3/.test(norm(cab[0])) ? 1 : 0;
+    if (ini) { cab = cab.slice(1); matriz = matriz.map(function (l, i) { return i < h ? l : (l || []).slice(1); }); }
+    var revCol = -1; cab.forEach(function (c, i) { if (/^revisao/.test(norm(c))) revCol = i; });
     // planilha que já passou por uma Auditoria XML: ignora as colunas da auditoria antiga (a partir de "Classificação" + "Justificativa")
     for (var k = 0; k < cab.length - 1; k++) {
       if (norm(cab[k]) === 'classificacao' && norm(cab[k + 1]) === 'justificativa') { cab = cab.slice(0, k); break; }
@@ -123,7 +127,30 @@
     };
     var linhas = matriz.slice(h + 1).filter(function (l) { return (l || []).some(function (c) { return c != null && String(c).trim() !== ''; }); })
       .map(function (l) { var r = []; for (var c = 0; c < cab.length; c++) r.push(l[c] == null ? '' : l[c]); return r; });
+    if (revCol >= 0) { cab.splice(revCol, 1); linhas.forEach(function (l) { l.splice(revCol, 1); }); }
     return { cab: cab, linhas: linhas, idx: idx };
+  }
+
+  /* ---------------- auditoria revisada: junta a planilha nova com a auditoria anterior ---------------- */
+  var REV = { cont: 'Continua (já estava na auditoria anterior)', novo: 'Novo (não estava na auditoria anterior)', ant: 'Só na auditoria anterior (não está na planilha nova)' };
+  function chaveLinha(plan, l) { var i = digitos(plan.idx.inst >= 0 ? l[plan.idx.inst] : ''); return i ? 'i' + i : (digitos(plan.idx.uc >= 0 ? l[plan.idx.uc] : '') ? 'u' + digitos(l[plan.idx.uc]) : ''); }
+  /** Linhas da planilha nova + as da auditoria anterior que não estão nela; coluna "Revisão" no fim. */
+  function mesclarRevisao(novo, ant) {
+    var naAnt = {}, naNova = {};
+    ant.linhas.forEach(function (l) { var k = chaveLinha(ant, l); if (k) naAnt[k] = 1; });
+    var cab = novo.cab.concat(['Revisão (comparado com a auditoria anterior)']), cont = { cont: 0, novo: 0, ant: 0 };
+    var linhas = novo.linhas.map(function (l) {
+      var k = chaveLinha(novo, l); if (k) naNova[k] = 1;
+      var t = k && naAnt[k] ? 'cont' : 'novo'; cont[t]++;
+      return l.concat([REV[t]]);
+    });
+    var mapa = novo.cab.map(function (h) { var n = norm(h); for (var c = 0; c < ant.cab.length; c++) if (norm(ant.cab[c]) === n) return c; return -1; });
+    ant.linhas.forEach(function (l) {
+      var k = chaveLinha(ant, l); if (!k || naNova[k]) return;
+      naNova[k] = 1; cont.ant++;
+      linhas.push(mapa.map(function (c) { return c >= 0 ? l[c] : ''; }).concat([REV.ant]));
+    });
+    return { cab: cab, linhas: linhas, idx: novo.idx, revisao: cont };
   }
   function eSemFatura(plan, linha) { return plan.idx.mesRef < 0 || norm(linha[plan.idx.mesRef]) === 'contrato sem faturas'; }
 
@@ -514,9 +541,15 @@
     var abaDados = um ? 'Faturas pendentes' : 'Faturas não geradas';
 
     /* Resumo */
-    var R = [['Auditoria XML – ' + oQue + ' (' + A + ') – por período de uso'], ['Linhas auditadas', '', res.auditadas], [nota], ['Classificação (Legenda 1 – XML)', 'O que significa', 'Quantidade']];
+    var R = [['Auditoria XML – ' + oQue + ' (' + A + ') – por período de uso' + (res.anterior ? ' – REVISADA' : '')], ['Linhas auditadas', '', res.auditadas], [nota], ['Classificação (Legenda 1 – XML)', 'O que significa', 'Quantidade']];
+    if (res.anterior) R.splice(2, 0, ['Revisão da auditoria anterior', '"' + res.anterior.nome + '" (aba "Auditoria anterior")', '']);
     var corR = {}, branco = {};
     classes.forEach(function (k) { corR[R.length] = CL[k].cor; R.push([res.textos[k].titulo, res.textos[k].explica, res.contagem[k]]); });
+    var hRev = -1;
+    if (res.revisao) {
+      R.push([]); hRev = R.length; R.push(['Revisão (coluna "Revisão" na aba ' + abaDados + ')', '', 'Quantidade']);
+      R.push([REV.cont, '', res.revisao.cont]); R.push([REV.novo, '', res.revisao.novo]); R.push([REV.ant, '', res.revisao.ant]);
+    }
     R.push([]); var hAm = R.length; R.push(['Detalhe do amarelo', '', 'Quantidade']);
     Object.keys(res.subAmarelo).sort().forEach(function (k) { R.push([k, '', res.subAmarelo[k]]); });
     var hL2 = -1;
@@ -535,13 +568,16 @@
     Object.keys(wr).forEach(function (a) {
       if (a[0] === '!') return; var c = X.utils.decode_cell(a), st = { alignment: { wrapText: true, vertical: 'center' } };
       if (c.r === 0) st.font = { bold: true, sz: 14 };
-      if (c.r === 2) st.font = { bold: true, color: { rgb: 'C00000' } };
-      if (c.r === 3 || c.r === hAm || c.r === hG || c.r === hP || c.r === hL2 || c.r === hL3) { st.font = { bold: true, color: { rgb: 'FFFFFF' } }; st.fill = { patternType: 'solid', fgColor: { rgb: '404040' } }; }
+      var rn = res.anterior ? 1 : 0;
+      if (c.r === 2 + rn) st.font = { bold: true, color: { rgb: 'C00000' } };
+      if (res.anterior && c.r === 2) st.font = { bold: true, color: { rgb: '7030A0' } };
+      if (c.r === 3 + rn || c.r === hAm || c.r === hG || c.r === hP || c.r === hL2 || c.r === hL3 || c.r === hRev) { st.font = { bold: true, color: { rgb: 'FFFFFF' } }; st.fill = { patternType: 'solid', fgColor: { rgb: '404040' } }; }
       if (corR[c.r] && c.c === 0) { st.fill = { patternType: 'solid', fgColor: { rgb: corR[c.r] } }; st.font = { bold: true, color: { rgb: branco[c.r] ? 'FFFFFF' : '000000' } }; }
       wr[a].s = st;
     });
-    wr['!merges'] = nota ? [{ s: { r: 2, c: 0 }, e: { r: 2, c: 2 } }] : [];
-    wr['!rows'] = []; if (nota) wr['!rows'][2] = { hpt: 34 };
+    var rn2 = res.anterior ? 1 : 0;
+    wr['!merges'] = nota ? [{ s: { r: 2 + rn2, c: 0 }, e: { r: 2 + rn2, c: 2 } }] : [];
+    wr['!rows'] = []; if (nota) wr['!rows'][2 + rn2] = { hpt: 34 };
     wr['!cols'] = [{ wch: 62 }, { wch: 80 }, { wch: 14 }];
     X.utils.book_append_sheet(wb, wr, 'Resumo XML');
 
@@ -649,16 +685,18 @@
     ws['!cols'] = [{ wch: 26 }].concat(largOrig, cols.map(function (c) { return { wch: c[2] }; }));
     ws['!freeze'] = { xSplit: O + (plan.idx.inst >= 0 ? plan.idx.inst : Math.min(3, nOrig - 1)) + 1, ySplit: 1 };
     X.utils.book_append_sheet(wb, ws, abaDados);
+    if (res.anterior && res.anterior.ws) X.utils.book_append_sheet(wb, res.anterior.ws, 'Auditoria anterior');
     wb.Workbook = { Views: [{ activeTab: 2 }] };
     return X.write(wb, { type: 'array', bookType: 'xlsx', compression: true, themeXLSX: TEMA_LEGENDA2 });
   }
 
-  function nomeArquivo(mes, tipo) { return 'Auditoria XML - ' + (tipo === 'faturas' ? 'Faturas Pendentes ' : 'Contratos Pendentes ') + rotCurto(mes).replace('/', ' ') + '.xlsx'; }
+  function nomeArquivo(mes, tipo, revisada) { return nomeBase(mes, tipo).replace(/\.xlsx$/, revisada ? ' - revisada.xlsx' : '.xlsx'); }
+  function nomeBase(mes, tipo) { return 'Auditoria XML - ' + (tipo === 'faturas' ? 'Faturas Pendentes ' : 'Contratos Pendentes ') + rotCurto(mes).replace('/', ' ') + '.xlsx'; }
 
   var api = {
     proximoMes: proximoMes, usoDe: usoDe, rotCurto: rotCurto, rotLongo: rotLongo, mesDoTexto: mesDoTexto, digitos: digitos,
     tipoXml: tipoXml, lerRelatorioGD: lerRelatorioGD, lerFaturas: lerFaturas, interpretarPlanilha: interpretarPlanilha, eSemFatura: eSemFatura,
-    auditar: auditar, gerarExcel: gerarExcel, lerGateway: lerGateway, classificarLegenda2: classificarLegenda2, legenda2: LEGENDA2, legenda3: LEGENDA3, nomeArquivo: nomeArquivo, textosClasses: textosClasses, CORES: CL, nomeGerador: nomeGerador
+    auditar: auditar, gerarExcel: gerarExcel, lerGateway: lerGateway, classificarLegenda2: classificarLegenda2, legenda2: LEGENDA2, legenda3: LEGENDA3, mesclarRevisao: mesclarRevisao, nomeArquivo: nomeArquivo, textosClasses: textosClasses, CORES: CL, nomeGerador: nomeGerador
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.AuditoriaXML = api;
 })(this);
