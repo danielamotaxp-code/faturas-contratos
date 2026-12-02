@@ -196,6 +196,7 @@
     { cod: '6', nome: '6 – Fatura da CEMIG em atraso – já pode abrir', cor: 'BDD7EE', texto: 'O cliente está no rateio, a fatura da CEMIG do mês não está nos XMLs pequenos e já chegou a data de cobrar: 3 dias antes do vencimento do boleto do cliente (dia de vencimento no mês seguinte). Só é avaliada quando os XMLs pequenos da pasta cobrem o mês inteiro, desde o dia 1º.' },
     { cod: '6', nome: '6 – Fatura da CEMIG em atraso – aguardar', cor: 'DDEBF7', texto: 'A fatura da CEMIG do mês ainda não está nos XMLs pequenos, mas ainda não chegou a data de cobrar (3 dias antes do vencimento). Veja a coluna "Abrir a partir de".' },
     { cod: '7 ou 8', nome: '7 ou 8 – conferir a data do cadastro', cor: 'F4B084', texto: 'Não aparece em nenhum XML e a planilha não tem a data de assinatura do contrato: conferir a data para saber se é a 7 ou a 8.' },
+    { cod: '-', nome: 'Contrato cancelado – não abrir', cor: 'D9D9D9', texto: 'Status do contrato Cancelado ou Desconexão Solicitada: não se abre ouvidoria.' },
     { cod: '-', nome: 'Contrato não assinado', cor: 'EDEDED', texto: 'O contrato ainda não foi assinado: não há prazo correndo, então não se abre ouvidoria.' },
     { cod: '-', nome: 'Aguardando o consumo no XML', cor: 'D9D9D9', texto: 'Teve injeção, mas o consumo do mês ainda está zerado no XML (a leitura ainda não foi processada pela CEMIG). Conferir de novo com um XML mais novo.' },
     { cod: '', nome: 'Nenhuma', cor: 'E2EFDA', texto: 'O consumo do mês foi todo compensado (havia injeção ou saldo suficientes) e, quando já devia ter saído, a fatura da CEMIG do mês existe.' }
@@ -208,7 +209,25 @@
     return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
   }
   function somaDias(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
-  function somaDiasUteis(d, n) { var x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) n--; } return x; }
+  /* Dias úteis = sem sábado, domingo, feriados nacionais e feriados de Belo Horizonte (Lei municipal 11.397/2022: Sexta-feira da Paixão, Corpus Christi, Assunção de Nossa Senhora, Imaculada Conceição e Consciência Negra). */
+  var FERIADOS_FIXOS = { '01-01': 'Confraternização Universal', '04-21': 'Tiradentes', '05-01': 'Dia do Trabalho', '08-15': 'Assunção de Nossa Senhora (BH)', '09-07': 'Independência',
+    '10-12': 'Nossa Senhora Aparecida', '11-02': 'Finados', '11-15': 'Proclamação da República', '11-20': 'Consciência Negra', '12-08': 'Imaculada Conceição (BH)', '12-25': 'Natal' };
+  var cachePascoa = {};
+  function pascoa(a) { // algoritmo de Meeus/Jones/Butcher
+    if (cachePascoa[a]) return cachePascoa[a];
+    var b = a % 19, c = Math.floor(a / 100), d = a % 100, e = Math.floor(c / 4), f = c % 4, g = Math.floor((c + 8) / 25), h = Math.floor((c - g + 1) / 3),
+      i = (19 * b + c - e - h + 15) % 30, k = Math.floor(d / 4), l = d % 4, m = (32 + 2 * f + 2 * k - i - l) % 7, n = Math.floor((b + 11 * i + 22 * m) / 451),
+      mes = Math.floor((i + m - 7 * n + 114) / 31), dia = ((i + m - 7 * n + 114) % 31) + 1;
+    return (cachePascoa[a] = new Date(a, mes - 1, dia));
+  }
+  function feriado(x) {
+    var md = ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
+    if (FERIADOS_FIXOS[md]) return true;
+    var dp = Math.round((new Date(x.getFullYear(), x.getMonth(), x.getDate()) - pascoa(x.getFullYear())) / 864e5);
+    return dp === -2 || dp === 60; // Sexta-feira da Paixão e Corpus Christi (BH)
+  }
+  function diaUtil(x) { return x.getDay() !== 0 && x.getDay() !== 6 && !feriado(x); }
+  function somaDiasUteis(d, n) { var x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (diaUtil(x)) n--; } return x; }
   function fimMesSeguinte(d) { return new Date(d.getFullYear(), d.getMonth() + 2, 0); }
   function dbr(d) { return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
   /** Prazos a partir da data de assinatura: fim dos 60 dias úteis, abrir a 7 (30 dias antes) e abrir a 8 (fim do mês seguinte ao fim dos 60 dias úteis). */
@@ -221,9 +240,17 @@
    * Ouvidoria indicada para um cliente. classe = cor da Legenda 1; gxs = valores do XML de cada mês auditado;
    * assin = Date da assinatura, 'nao' (não assinado) ou null (planilha sem a coluna); dataXml = 'dd/mm/aaaa' (referência dos prazos).
    */
-  function ouvidoriaIndicada(classe, gxs, dataXml, assin, diaVenc, inicioPeq) {
+  function ouvidoriaIndicada(classe, gxs, dataXml, assin, diaVenc, inicioPeq, status) {
     var ref = dataDe(dataXml) || new Date(), pz = assin instanceof Date ? prazosDe(assin) : null;
-    var ass = pz ? ' Assinatura em ' + dbr(assin) + '; 60 dias úteis terminam por volta de ' + dbr(pz.fim) + '.' : '';
+    var ass = pz ? ' Assinatura em ' + dbr(assin) + '; 60 dias úteis (sem fins de semana, feriados nacionais e de BH) terminam em ' + dbr(pz.fim) + '.' : '';
+    var st = norm(status || '');
+    if (/cancelad|desconexao solicitada/.test(st)) return { cods: [], nome: 'Contrato cancelado – não abrir', texto: 'Status do contrato: ' + status + '. Não se abre ouvidoria para contrato cancelado ou com desconexão solicitada.', abrir: '' };
+    if (classe === 'vermelho' && /conectado/.test(st) && assin !== 'nao') {
+      // a CEMIG já concluiu a conexão (cadastro feito), mas não aparece em nenhum XML: não é cadastro (7), é atraso de injeção (8)
+      var j8 = !pz || ref >= pz.abrir8;
+      return { cods: ['8'], nome: j8 ? '8 – Atraso de injeção – já pode abrir' : '8 – Atraso de injeção – aguardar o prazo',
+        texto: 'Status do contrato "' + status + '": o cadastro já foi concluído pela CEMIG, mas não aparece em nenhum XML (sem injeção).' + (pz ? ' Prazo para começar a injeção: ' + dbr(somaDias(pz.abrir8, -1)) + '.' + ass : ''), abrir: pz ? dbr(pz.abrir8) : '' };
+    }
     if (classe === 'vermelho') {
       if (assin === 'nao') return { cods: [], nome: 'Contrato não assinado', texto: 'Não aparece em nenhum XML e o contrato ainda não foi assinado.', abrir: '' };
       if (!pz) return { cods: ['7 ou 8'], nome: '7 ou 8 – conferir a data do cadastro', texto: 'Não aparece em nenhum XML.', abrir: '' };
@@ -472,7 +499,7 @@
         var ultF = fatsSis.slice().sort(function (x, y) { return y.mes.localeCompare(x.mes); }).filter(function (f) { return f.venc; })[0];
         var dv = ultF ? dataDe(ultF.venc) : null; if (dv) diaVenc = dv.getDate();
       }
-      var ouv = ouvidoriaIndicada(k, gxs, opcoes.dataXml, assin, diaVenc, inicioPeq);
+      var ouv = ouvidoriaIndicada(k, gxs, opcoes.dataXml, assin, diaVenc, inicioPeq, plan.idx.status >= 0 ? String(linha[plan.idx.status] || '') : '');
       cont3[ouv.nome] = (cont3[ouv.nome] || 0) + 1;
       var leg2 = gw ? classificarLegenda2(gw[inst] || [], mes, tipo, gx && gx.injecao ? (gx.rec || gx.sal) : 0) : null;
       if (leg2) cont2[leg2.nome] = (cont2[leg2.nome] || 0) + 1;
@@ -638,7 +665,7 @@
     negrito[L.length] = 1; L.push(['', 'Como pintar no Excel', COMO_PINTAR]);
     var leg3 = {};
     L.push([]); cinza[L.length] = 1; L.push(['', 'Legenda 3 – Ouvidoria indicada (coluna A, fixa)', '']);
-    negrito[L.length] = 1; L.push(['', 'Como usar', 'Filtre a coluna A para ver quem precisa de cada ouvidoria. Os números são os tipos de ouvidoria de clientes da plataforma Ouvidorias Cemig. Os prazos contam da data de assinatura do contrato (mesma regra da plataforma de ouvidorias), com a data em que os XMLs foram baixados como referência: "já pode abrir" ou "aguardar" (a coluna "Abrir a ouvidoria a partir de" traz a data). Quando cabem duas, aparecem as duas (ex.: "9 … + 6 …"); a coluna "Legenda 3 – Por que essa ouvidoria" (no final) explica.']);
+    negrito[L.length] = 1; L.push(['', 'Como usar', 'Filtre a coluna A para ver quem precisa de cada ouvidoria. Os números são os tipos de ouvidoria de clientes da plataforma Ouvidorias Cemig. Os prazos contam da data de assinatura do contrato (mesma regra da plataforma de ouvidorias), em dias úteis: sem sábados, domingos, feriados nacionais e feriados de Belo Horizonte (Sexta-feira da Paixão, Corpus Christi, 15/08 e 08/12). Quem não aparece em nenhum XML é 7 (cadastro) se o contrato ainda não está "Conectado"; se já está "Conectado de Distribuidora", a CEMIG concluiu o cadastro e é 8 (atraso de injeção). Contrato Cancelado ou com Desconexão Solicitada não abre ouvidoria. A data em que os XMLs foram baixados é a referência: "já pode abrir" ou "aguardar" (a coluna "Abrir a ouvidoria a partir de" traz a data). Quando cabem duas, aparecem as duas (ex.: "9 … + 6 …"); a coluna "Legenda 3 – Por que essa ouvidoria" (no final) explica.']);
     LEGENDA3.forEach(function (x) { leg3[L.length] = x; L.push(['', x.nome, x.texto]); });
     var wl = X.utils.aoa_to_sheet(L);
     for (var lr = 2; lr < L.length; lr++) {
