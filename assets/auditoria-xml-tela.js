@@ -487,7 +487,9 @@
       progresso('Montando o Excel…');
       return esperar();
     }).then(function () {
-      bytes = new Uint8Array(AX.gerarExcel(res, window.XLSX)); nome = AX.nomeArquivo(mes, est.tipo, !!ant);
+      return AX.comCaixas(new Uint8Array(AX.gerarExcel(res, window.XLSX)), res, window.JSZip);
+    }).then(function (b) {
+      bytes = b; nome = AX.nomeArquivo(mes, est.tipo, !!ant);
       est.ultimo = { res: res, bytes: bytes, nome: nome, avisos: avisos };
       renderResultado();
       progresso('Salvando na plataforma…');
