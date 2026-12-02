@@ -112,7 +112,7 @@
       var d = dadosDaAba(cwb, n);
       var ci = R.coluna(d.cab, [/numero\s*(da\s*)?instala/, /^instalacao$/, /instala/]), ca = R.coluna(d.cab, [/data de assinatura/, /assinatura/]);
       if (ci < 0 || ca < 0) return;
-      if (!melhor || d.linhas.length > melhor.d.linhas.length) melhor = { d: d, ci: ci, ca: ca, cs: R.coluna(d.cab, [/^status contrato/, /situacao contrato/]) };
+      if (!melhor || d.linhas.length > melhor.d.linhas.length) melhor = { d: d, ci: ci, ca: ca, cs: R.coluna(d.cab, [/^status contrato/, /situacao contrato/]), cv: R.coluna(d.cab, [/dia de vencimento/]) };
     });
     if (!melhor) throw new Error('Não encontrei as colunas "Número instalação" e "Data de assinatura" na planilha de contratos.');
     var mapa = {};
@@ -120,7 +120,7 @@
       var k = R.chaveInstalacao(l[melhor.ci]); if (!k) return;
       var v = l[melhor.ca], txt = v instanceof Date ? ('0' + v.getDate()).slice(-2) + '/' + ('0' + (v.getMonth() + 1)).slice(-2) + '/' + v.getFullYear() : String(v == null ? '' : v).trim();
       var ant = mapa[k];
-      if (!ant || (/n[aã]o\s*assinad/i.test(ant.assinatura) && !/n[aã]o\s*assinad/i.test(txt))) mapa[k] = { assinatura: txt, status: melhor.cs >= 0 ? String(l[melhor.cs] || '') : '' };
+      if (!ant || (/n[aã]o\s*assinad/i.test(ant.assinatura) && !/n[aã]o\s*assinad/i.test(txt))) mapa[k] = { assinatura: txt, status: melhor.cs >= 0 ? String(l[melhor.cs] || '') : '', venc: melhor.cv >= 0 ? String(l[melhor.cv] == null ? '' : l[melhor.cv]) : '' };
     });
     return mapa;
   }
@@ -143,8 +143,8 @@
     X.utils.book_append_sheet(out, abaDeDados(d.cab, f.linhas, a.cores), 'Faturas');
     var dc = datasDosContratos(contratosWb);
     X.utils.book_append_sheet(out, dc
-      ? abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Data de assinatura', 'Status contrato', 'Detalhes'],
-        a.pendentes.map(function (p) { var c = dc[R.chaveInstalacao(p.instalacao)] || {}; return [p.instalacao, p.cliente, p.cpfCnpj, c.assinatura || 'Sem contrato na planilha', c.status || '', p.info]; }))
+      ? abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Data de assinatura', 'Status contrato', 'Dia de vencimento do boleto', 'Detalhes'],
+        a.pendentes.map(function (p) { var c = dc[R.chaveInstalacao(p.instalacao)] || {}; return [p.instalacao, p.cliente, p.cpfCnpj, c.assinatura || 'Sem contrato na planilha', c.status || '', c.venc || '', p.info]; }))
       : abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Detalhes'], a.pendentes.map(function (p) { return [p.instalacao, p.cliente, p.cpfCnpj, p.info]; })), 'Pendentes');
     return { nomeGerado: 'Faturas Pendentes – ' + mes.rotulo + ' – gerada em ' + quando.nome, bytes: gravar(out), semanas: [atual], abaOrigem: nomeAba };
   }
