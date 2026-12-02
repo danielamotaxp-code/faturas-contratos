@@ -145,8 +145,8 @@
   /* ---------------- montagem ---------------- */
   function montar() {
     var el = $('[data-painel="auditoria-xml"]');
-    el.innerHTML = '<div class="segmentado ax-tipos" id="ax-tipo"><button type="button" data-t="contratos" class="ativo">Auditoria XML – Contratos sem Faturas</button>' +
-        '<button type="button" data-t="faturas">Auditoria XML – Faturas Pendentes</button></div>' +
+    el.innerHTML = '<div class="segmentado ax-tipos" id="ax-tipo"><button type="button" data-t="faturas" class="ativo">Auditoria XML – Faturas Pendentes</button>' +
+        '<button type="button" data-t="contratos">Auditoria XML – Contratos sem Faturas</button></div>' +
       AJUDA + PARTE1 +
       '<div class="card" style="margin-top:14px">' +
         '<div class="card-titulo"><span class="selo">2</span><h2 id="ax-p2-tit">Parte 2 – Auditoria XML</h2></div>' +
@@ -197,7 +197,7 @@
     $('#ax-gerar').addEventListener('click', gerar);
     iniciarParte1();
     est.montado = true;
-    trocarTipo('contratos');
+    trocarTipo('faturas');
   }
 
   /* ---------------- tipo de auditoria (Contratos sem Faturas / Faturas Pendentes) ---------------- */
