@@ -714,7 +714,15 @@
     var ci = { inst: c(/^instalacao$/), nome: c(/^cliente$|^titular|^nome/), uc: c(/unidade consumidora|^uc$/), doc: c(/cpf|cnpj/), status: c(/^status contrato/),
       ger: c(/^gerador onde foi encontrado/), gerar: c(/^gerar (fatura de .* )?com os valores do xml/), leg2: c(/^legenda 2/), leg3: c(/^legenda 3 . ouvidoria indicada/), assin: c(/data de assinatura/) };
     if (ci.inst < 0) return null;
-    var cont = {}, linhas = m.slice(1).filter(function (l) { return String(l[ci.inst] || '').trim(); }).map(function (l) {
+    // só as que a Legenda 3 marcou como "6 – … já pode abrir" (a fatura da CEMIG não chegou até 3 dias antes do vencimento)
+    var aguardar = 0, outras = 0;
+    var cont = {}, linhas = m.slice(1).filter(function (l) {
+      if (!String(l[ci.inst] || '').trim()) return false;
+      var l3 = nrm(ci.leg3 >= 0 ? l[ci.leg3] : '');
+      if (/(^|\+ )6 . fatura da cemig em atraso . ja pode abrir/.test(l3)) return true;
+      if (/(^|\+ )6 . /.test(l3)) aguardar++; else outras++;
+      return false;
+    }).map(function (l) {
       var temXml = ci.gerar >= 0 && /^sim/i.test(String(l[ci.gerar])), t2 = String(ci.leg2 >= 0 ? l[ci.leg2] : '');
       var sm = /saldo ([\d.,]+)/.exec(t2), saldo = sm ? parseFloat(sm[1].replace(/\./g, '').replace(',', '.')) : 0;
       var cl = saldo > 0 ? (temXml ? 'Abrir ouvidoria · Lançamento manual do boleto (valores do XML)' : 'Abrir ouvidoria · Lançamento manual do boleto (valor do mês passado)')
@@ -724,7 +732,7 @@
         ci.status >= 0 ? l[ci.status] : '', cl];
     });
     return { t: { cab: ['Cliente', 'Usina', 'Instalação', 'Unid. Consumidora', 'Mês Referencia', 'CPF / CNPJ', 'Status Contrato Atual', 'Classificação'], linhas: linhas },
-      aba: aba, mes: mm ? mm[1] : '', cont: cont };
+      aba: aba, mes: mm ? mm[1] : '', cont: cont, aguardar: aguardar, outras: outras };
   }
   $('#ouv-arquivo').addEventListener('change', function () {
     var f = this.files[0]; if (!f) return;
@@ -735,7 +743,7 @@
       if (ax && ax.erro) { mostrarPrevia(null); $('#ouv-previa').innerHTML = '<p class="erro">' + esc(ax.erro) + '</p>'; return; }
       if (ax) {
         mostrarPrevia(paraFormatoOuv(ax.t));
-        $('#ouv-previa').insertAdjacentHTML('afterbegin', '<p class="dica">📗 Planilha da <b>Auditoria XML – Faturas Pendentes</b> (' + esc(ax.mes) + ', aba ' + esc(ax.aba) + '). A classificação vem da <b>Legenda 2</b>: saldo da última fatura no sistema e informação no XML. Entram todas as faturas pendentes.</p>');
+        $('#ouv-previa').insertAdjacentHTML('afterbegin', '<p class="dica">📗 Planilha da <b>Auditoria XML – Faturas Pendentes</b> (' + esc(ax.mes) + ', aba ' + esc(ax.aba) + '). Entram só as marcadas na coluna A como <b>"6 – Fatura da CEMIG em atraso – já pode abrir"</b> (a fatura da CEMIG não chegou até 3 dias antes do vencimento do boleto). Ficaram de fora <b>' + num(ax.aguardar) + '</b> ainda aguardando a data e ' + num(ax.outras) + ' sem a 6. A classificação vem da <b>Legenda 2</b>: saldo da última fatura no sistema e informação no XML.</p>');
         return;
       }
       // a aba com mais linhas classificadas
