@@ -700,11 +700,44 @@
     }).catch(function (e) { $('#ouv-previa').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; })
       .then(function () { btn.disabled = false; });
   });
+  /**
+   * Planilha da Auditoria XML de Faturas Pendentes → tabela no formato da lista da Reclamação 6.
+   * A classificação vem da Legenda 2 (saldo da última fatura no sistema + informação no XML).
+   */
+  function daAuditoriaXml(wb) {
+    if (!wb.Sheets['Resumo XML']) return null;
+    var titulo = String((wb.Sheets['Resumo XML'].A1 || {}).v || ''), mm = /\(([A-Z]{3}\/\d{4})\)/.exec(titulo);
+    var aba = wb.SheetNames.filter(function (n) { return /faturas pendentes/i.test(n); })[0];
+    if (!aba) return { erro: 'Essa é uma auditoria de Contratos sem Faturas. Para a Reclamação 6, use a Auditoria XML de Faturas Pendentes. As ouvidorias dos contratos (7, 8, 9 e 6) vão pela plataforma Ouvidorias, em "Ouvidorias solicitadas" → Importar da Auditoria XML.' };
+    var m = window.XLSX.utils.sheet_to_json(wb.Sheets[aba], { header: 1, raw: false, defval: '' }), cab = (m[0] || []).map(nrm);
+    var c = function (re) { return cab.findIndex(function (h) { return re.test(h); }); };
+    var ci = { inst: c(/^instalacao$/), nome: c(/^cliente$|^titular|^nome/), uc: c(/unidade consumidora|^uc$/), doc: c(/cpf|cnpj/), status: c(/^status contrato/),
+      ger: c(/^gerador onde foi encontrado/), gerar: c(/^gerar (fatura de .* )?com os valores do xml/), leg2: c(/^legenda 2/), leg3: c(/^legenda 3 . ouvidoria indicada/), assin: c(/data de assinatura/) };
+    if (ci.inst < 0) return null;
+    var cont = {}, linhas = m.slice(1).filter(function (l) { return String(l[ci.inst] || '').trim(); }).map(function (l) {
+      var temXml = ci.gerar >= 0 && /^sim/i.test(String(l[ci.gerar])), t2 = String(ci.leg2 >= 0 ? l[ci.leg2] : '');
+      var sm = /saldo ([\d.,]+)/.exec(t2), saldo = sm ? parseFloat(sm[1].replace(/\./g, '').replace(',', '.')) : 0;
+      var cl = saldo > 0 ? (temXml ? 'Abrir ouvidoria · Lançamento manual do boleto (valores do XML)' : 'Abrir ouvidoria · Lançamento manual do boleto (valor do mês passado)')
+        : (temXml ? 'Abrir ouvidoria · Lançamento manual do boleto (valores do XML, sem saldo no sistema)' : 'Abrir ouvidoria · Cliente sem saldo de geração');
+      cont[cl] = (cont[cl] || 0) + 1;
+      return [l[ci.nome] || '', String(ci.ger >= 0 ? l[ci.ger] : '').split('\n')[0], l[ci.inst], ci.uc >= 0 ? l[ci.uc] : '', mm ? mm[1] : '', ci.doc >= 0 ? l[ci.doc] : '',
+        ci.status >= 0 ? l[ci.status] : '', cl];
+    });
+    return { t: { cab: ['Cliente', 'Usina', 'Instalação', 'Unid. Consumidora', 'Mês Referencia', 'CPF / CNPJ', 'Status Contrato Atual', 'Classificação'], linhas: linhas },
+      aba: aba, mes: mm ? mm[1] : '', cont: cont };
+  }
   $('#ouv-arquivo').addEventListener('change', function () {
     var f = this.files[0]; if (!f) return;
     f.arrayBuffer().then(function (buf) {
       $('#ouv-link').value = '';
       var wb = /\.csv$/i.test(f.name) ? window.Planilhas.lerArquivo(f.name, buf) : window.XLSX.read(buf, { type: 'array', cellDates: true, cellStyles: true });
+      var ax = /\.csv$/i.test(f.name) ? null : daAuditoriaXml(wb);
+      if (ax && ax.erro) { mostrarPrevia(null); $('#ouv-previa').innerHTML = '<p class="erro">' + esc(ax.erro) + '</p>'; return; }
+      if (ax) {
+        mostrarPrevia(paraFormatoOuv(ax.t));
+        $('#ouv-previa').insertAdjacentHTML('afterbegin', '<p class="dica">📗 Planilha da <b>Auditoria XML – Faturas Pendentes</b> (' + esc(ax.mes) + ', aba ' + esc(ax.aba) + '). A classificação vem da <b>Legenda 2</b>: saldo da última fatura no sistema e informação no XML. Entram todas as faturas pendentes.</p>');
+        return;
+      }
       // a aba com mais linhas classificadas
       var melhor = null;
       wb.SheetNames.forEach(function (nm) {
