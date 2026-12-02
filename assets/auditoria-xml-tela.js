@@ -232,14 +232,15 @@
     atualizarDicaMes(); preencherRegistros(); renderLista(); podeGerar(); mostrarGw();
   }
   function preencherRegistros() {
-    var sel = $('#ax-reg'), app = APP();
-    sel.innerHTML = '<option value="">Carregando as planilhas geradas…</option>';
+    var sel = $('#ax-reg'), app = APP(), antes = sel.value;
+    if (!antes) sel.innerHTML = '<option value="">Carregando as planilhas geradas…</option>';
     (app && app.carregarRegistros ? app.carregarRegistros() : Promise.resolve([])).then(function (regs) {
       var lista = (regs || []).filter(function (r) { return r.aba === TIPOS[est.tipo].aba; })
         .sort(function (a, b) { return String(b.criadoEm).localeCompare(String(a.criadoEm)); });
       sel.innerHTML = '<option value="">' + (lista.length ? 'Escolha a planilha gerada (' + lista.length + ')' : 'Nenhuma planilha gerada em ' + TIPOS[est.tipo].titulo + ' ainda') + '</option>' +
         lista.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.nomeGerado) + (r.semana ? '' : '') + ' · ' + esc(dataHora(r.criadoEm)) + ' · ' + esc(r.usuario || '') + '</option>'; }).join('');
       est.regs = lista;
+      if (antes && lista.some(function (r) { return r.id === antes; })) sel.value = antes; // mantém a escolhida
     }).catch(function (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
   }
   function lerLivro(bytes) { var wb = window.XLSX.read(bytes, { type: 'array', cellDates: true }), abas = {}; wb.SheetNames.forEach(function (nm) { abas[nm] = window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); }); return { nomes: wb.SheetNames, abas: abas }; }
@@ -721,6 +722,6 @@
   }
 
   window.AuditoriaXMLTela = {
-    abrir: function () { if (!est.montado) montar(); carregarLista(); }
+    abrir: function () { if (!est.montado) montar(); else preencherRegistros(); carregarLista(); } // a lista de planilhas geradas se atualiza toda vez que a aba abre
   };
 })();
