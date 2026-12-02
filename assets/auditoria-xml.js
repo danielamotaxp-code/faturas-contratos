@@ -134,17 +134,17 @@
   function LEGENDA2(a, b) {
     return [
       { nome: 'Verde', cor: '00B050', letra: 'FFFFFF', texto: 'Possui fatura em ' + a + ' e em ' + b + '.' },
-      { nome: 'Laranja forte', cor: 'FFC000', letra: '000000', texto: 'Possui fatura só em ' + a + ' (não tem em ' + b + ') · com saldo de geração.' },
-      { nome: 'Laranja fraco', cor: 'F8CBAD', letra: '000000', texto: 'Possui fatura só em ' + a + ' (não tem em ' + b + ') · sem saldo de geração.' },
+      { nome: 'Amarelo forte', cor: 'FFFF00', letra: '000000', texto: 'Possui fatura só em ' + a + ' (não tem em ' + b + ') · com saldo de geração.' },
+      { nome: 'Amarelo fraco', cor: 'FFF2CC', letra: '000000', texto: 'Possui fatura só em ' + a + ' (não tem em ' + b + ') · sem saldo de geração.' },
       { nome: 'Azul forte', cor: '0070C0', letra: 'FFFFFF', texto: 'Possui fatura só em ' + b + ' (não tem em ' + a + ') · com saldo de geração.' },
       { nome: 'Azul fraco', cor: '9BC2E6', letra: '000000', texto: 'Possui fatura só em ' + b + ' (não tem em ' + a + ') · sem saldo de geração.' },
       { nome: 'Roxo forte', cor: '7030A0', letra: 'FFFFFF', texto: 'Sem fatura em ' + b + ' · boleto de ' + a + ' cancelado · com saldo de geração. Pode receber boleto nas duas cooperativas.' },
       { nome: 'Lilás fraco', cor: 'D9C2EC', letra: '000000', texto: 'Sem fatura em ' + b + ' · boleto de ' + a + ' cancelado · sem saldo de geração. Poderia receber boleto nas duas cooperativas se surgir saldo.' },
-      { nome: 'Amarelo', cor: 'FFFF00', letra: '000000', texto: 'Possui fatura em ' + a + ', em ' + b + ' ou nos dois, mas com a injeção zerada ou baixa (sem a injeção correta) – o cliente não recebeu o desconto. Pode ser por não ter tido injeção ou por não ter voltado a ser conectado.' },
-      { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Sem fatura.' }
+      { nome: 'Laranja', cor: 'FFC000', letra: '000000', texto: 'Possui fatura em ' + a + ', em ' + b + ' ou nos dois, mas com a injeção zerada ou baixa (sem a injeção correta) – o cliente não recebeu o desconto. Pode ser por não ter tido injeção ou por não ter voltado a ser conectado.' },
+      { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Sem fatura em ambos os meses (' + a + ' e ' + b + ').' }
     ];
   }
-  var ORDEM_LEGENDA2 = 'Regra das cores: cada situação tem uma cor; o tom forte é COM saldo de geração e o tom fraco é SEM saldo. Se o cliente se encaixar em mais de um caso, vale a primeira desta ordem: 1) roxo forte e lilás fraco (boleto cancelado); 2) amarelo (injeção zerada ou baixa); 3) verde, laranja e azul (fatura nos meses); 4) vermelho (sem fatura).';
+  var ORDEM_LEGENDA2 = 'Regra das cores: cada situação tem uma cor; o tom forte é COM saldo de geração e o tom fraco é SEM saldo. Se o cliente se encaixar em mais de um caso, vale a primeira desta ordem: 1) roxo forte e lilás fraco (boleto cancelado); 2) laranja (injeção zerada ou baixa); 3) verde, amarelo e azul (fatura nos meses); 4) vermelho (sem fatura em ambos os meses).';
 
   function textosClasses(mes) {
     var a = rotCurto(mes), b = rotCurto(proximoMes(mes)), ua = usoDe(mes), ub = usoDe(proximoMes(mes));
