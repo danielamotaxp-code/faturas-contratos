@@ -1274,7 +1274,13 @@
   window.FaturasApp = {
     repo: function () { return estado.repo; }, nome: function () { return estado.nome; },
     chaveGoogle: function () { return estado.chaveGoogle; }, clientIdGoogle: function () { return estado.clientIdGoogle; },
-    baixarBytes: baixarBytes, avisar: avisar
+    baixarBytes: baixarBytes, avisar: avisar,
+    // planilhas geradas em Faturas Pendentes / Contratos sem Faturas (para a Auditoria XML escolher)
+    registros: function () { return estado.registros || []; },
+    carregarRegistros: function () {
+      if (!estado.repo) return Promise.resolve([]);
+      return estado.repo.lerJSON(ARQ_INDICE, { registros: [] }).then(function (ind) { estado.registros = ind.registros || []; return estado.registros; });
+    }
   };
 
   if (window.PLAT) entrar(window.PLAT.token, window.PLAT.usuario.nome); // dentro do portal: usa o login de lá

@@ -77,7 +77,7 @@
       var l = m[1], inst = tag(l, 'Instalacao'), uc = digitos(tag(l, 'Numero_uc'));
       if (quer && !quer(inst, uc)) continue;
       out.push({ inst: inst, uc: uc, per: tag(l, 'Periodo'), uso: tag(l, 'Periodo_uso'), mod: tag(l, 'Modalidade'),
-        quota: tag(l, 'Quota'), posto: tag(l, 'Posto_horario'), comp: num(tag(l, 'Qtd_compensacao')),
+        quota: tag(l, 'Quota'), posto: tag(l, 'Posto_horario'), comp: num(tag(l, 'Qtd_compensacao')), cons: num(tag(l, 'Qtd_consumo')), salAnt: num(tag(l, 'Qtd_saldo_ant')),
         rec: num(tag(l, 'Qtd_recebimento')), sal: num(tag(l, 'Qtd_saldo_atual')) });
     }
     return out;
@@ -92,7 +92,7 @@
       var kwh = 0, rs = 0, ri = /<DGV_TEXTO_ITEM>([^<]*)<\/DGV_TEXTO_ITEM><DGV_QUANT>([^<]*)<\/DGV_QUANT><DGV_PRECO>[^<]*<\/DGV_PRECO><DGV_VALOR>([^<]*)</g, it;
       while ((it = ri.exec(f))) if (/compensada/i.test(it[1])) { kwh += numBR(it[2]); rs += numBR(it[3]); }
       out.push({ inst: inst, uc: uc, mes: tag(f, 'DGV_MES_CONTA'), venc: tag(f, 'DGV_DT_VENC'), emis: tag(f, 'DGV_EMISSAO'),
-        tot: numBR(tag(f, 'DGV_TOTAL_FINAL')), nf: tag(f, 'DGV_NOTA_FISCAL'), kwh: r2(kwh), rs: r2(Math.abs(rs)) });
+        tot: numBR(tag(f, 'DGV_TOTAL_FINAL')), nf: tag(f, 'DGV_NOTA_FISCAL'), kwh: r2(kwh), rs: r2(Math.abs(rs)), consumo: numBR(tag(f, 'DGV_CONSUMO_01')) });
     }
     return out;
   }
@@ -132,6 +132,11 @@
   };
   /** Legenda 2 (fatura no sistema da empresa) – mesmas cores da planilha de Faturas Pendentes. a = mês de referência, b = mês seguinte (ex.: OUT/2026, NOV/2026). */
   function LEGENDA2(a, b) {
+    if (!b) return [ // Faturas Pendentes: o que fazer com a fatura que não foi gerada no mês a
+      { nome: 'Verde', cor: '00B050', letra: 'FFFFFF', texto: 'Tem saldo de geração (na última fatura do sistema): gerar a fatura de ' + a + ' manualmente, com o mesmo valor do mês passado, e depois abrir ouvidoria na CEMIG por não terem enviado a fatura.' },
+      { nome: 'Azul', cor: '0070C0', letra: 'FFFFFF', texto: 'Sem saldo de geração, mas o XML mostra injeção em ' + a + ': gerar a fatura manualmente com base na do mês passado e depois abrir ouvidoria na CEMIG pedindo a fatura do cliente.' },
+      { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Sem saldo de geração e sem injeção em ' + a + ' no XML: não dá para gerar; abrir ouvidoria na CEMIG contestando o saldo.' }
+    ];
     return [
       { nome: 'Verde', cor: '00B050', letra: 'FFFFFF', texto: 'Possui fatura em ' + a + ' e em ' + b + '.' },
       { nome: 'Amarelo forte', cor: 'FFFF00', letra: '000000', texto: 'Possui fatura só em ' + a + ' (não tem em ' + b + ') · com saldo de geração.' },
@@ -140,16 +145,26 @@
       { nome: 'Azul fraco', cor: '99C6E6', letra: '000000', texto: 'Possui fatura só em ' + b + ' (não tem em ' + a + ') · sem saldo de geração.' },
       { nome: 'Roxo forte', cor: '7030A0', letra: 'FFFFFF', texto: 'Sem fatura em ' + b + ' · boleto de ' + a + ' cancelado · com saldo de geração. Pode receber boleto nas duas cooperativas.' },
       { nome: 'Lilás fraco', cor: 'C6ACD9', letra: '000000', texto: 'Sem fatura em ' + b + ' · boleto de ' + a + ' cancelado · sem saldo de geração. Poderia receber boleto nas duas cooperativas se surgir saldo.' },
-      { nome: 'Laranja', cor: 'FFC000', letra: '000000', texto: 'Possui fatura em ' + a + ', em ' + b + ' ou nos dois, mas com a injeção zerada ou baixa (sem a injeção correta) – o cliente não recebeu o desconto. Pode ser por não ter tido injeção ou por não ter voltado a ser conectado.' },
+      { nome: 'Laranja', cor: 'FFC000', letra: '000000', texto: 'Possui fatura em ' + a + ', em ' + b + ' ou nos dois, mas com a injeção errada: Injeção Cooperativa menor que o Total Consumo do cliente (não supriu o consumo) ou zerada.' },
       { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Sem fatura em ambos os meses (' + a + ' e ' + b + ').' }
     ];
   }
   var COMO_PINTAR = 'Selecione as células do cliente, clique na setinha do balde (Cor de Preenchimento) e use as "Cores do Tema": a primeira fileira tem as cores fortes, na ordem verde, amarelo, azul, roxo, laranja e vermelho (Ênfase 1 a 6); para o tom fraco, use a cor "Mais Claro 60%" (duas fileiras abaixo) do amarelo, do azul ou do roxo. Para letra branca (verde, azul forte, roxo forte e vermelho), use a cor da fonte branca.';
   /* Paleta do balde de tinta (Cores do Tema) = cores da Legenda 2: Ênfase 1 verde, 2 amarelo, 3 azul, 4 roxo, 5 laranja, 6 vermelho */
   var TEMA_LEGENDA2 = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office Theme\"><a:themeElements><a:clrScheme name=\"Legenda Auditoria XML\"><a:dk1><a:sysClr val=\"windowText\" lastClr=\"000000\"/></a:dk1><a:lt1><a:sysClr val=\"window\" lastClr=\"FFFFFF\"/></a:lt1><a:dk2><a:srgbClr val=\"1F497D\"/></a:dk2><a:lt2><a:srgbClr val=\"EEECE1\"/></a:lt2><a:accent1><a:srgbClr val=\"00B050\"/></a:accent1><a:accent2><a:srgbClr val=\"FFFF00\"/></a:accent2><a:accent3><a:srgbClr val=\"0070C0\"/></a:accent3><a:accent4><a:srgbClr val=\"7030A0\"/></a:accent4><a:accent5><a:srgbClr val=\"FFC000\"/></a:accent5><a:accent6><a:srgbClr val=\"FF0000\"/></a:accent6><a:hlink><a:srgbClr val=\"0000FF\"/></a:hlink><a:folHlink><a:srgbClr val=\"800080\"/></a:folHlink></a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"Cambria\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/><a:font script=\"Jpan\" typeface=\"ＭＳ Ｐゴシック\"/><a:font script=\"Hang\" typeface=\"맑은 고딕\"/><a:font script=\"Hans\" typeface=\"宋体\"/><a:font script=\"Hant\" typeface=\"新細明體\"/><a:font script=\"Arab\" typeface=\"Times New Roman\"/><a:font script=\"Hebr\" typeface=\"Times New Roman\"/><a:font script=\"Thai\" typeface=\"Tahoma\"/><a:font script=\"Ethi\" typeface=\"Nyala\"/><a:font script=\"Beng\" typeface=\"Vrinda\"/><a:font script=\"Gujr\" typeface=\"Shruti\"/><a:font script=\"Khmr\" typeface=\"MoolBoran\"/><a:font script=\"Knda\" typeface=\"Tunga\"/><a:font script=\"Guru\" typeface=\"Raavi\"/><a:font script=\"Cans\" typeface=\"Euphemia\"/><a:font script=\"Cher\" typeface=\"Plantagenet Cherokee\"/><a:font script=\"Yiii\" typeface=\"Microsoft Yi Baiti\"/><a:font script=\"Tibt\" typeface=\"Microsoft Himalaya\"/><a:font script=\"Thaa\" typeface=\"MV Boli\"/><a:font script=\"Deva\" typeface=\"Mangal\"/><a:font script=\"Telu\" typeface=\"Gautami\"/><a:font script=\"Taml\" typeface=\"Latha\"/><a:font script=\"Syrc\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Orya\" typeface=\"Kalinga\"/><a:font script=\"Mlym\" typeface=\"Kartika\"/><a:font script=\"Laoo\" typeface=\"DokChampa\"/><a:font script=\"Sinh\" typeface=\"Iskoola Pota\"/><a:font script=\"Mong\" typeface=\"Mongolian Baiti\"/><a:font script=\"Viet\" typeface=\"Times New Roman\"/><a:font script=\"Uigh\" typeface=\"Microsoft Uighur\"/><a:font script=\"Geor\" typeface=\"Sylfaen\"/></a:majorFont><a:minorFont><a:latin typeface=\"Calibri\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/><a:font script=\"Jpan\" typeface=\"ＭＳ Ｐゴシック\"/><a:font script=\"Hang\" typeface=\"맑은 고딕\"/><a:font script=\"Hans\" typeface=\"宋体\"/><a:font script=\"Hant\" typeface=\"新細明體\"/><a:font script=\"Arab\" typeface=\"Arial\"/><a:font script=\"Hebr\" typeface=\"Arial\"/><a:font script=\"Thai\" typeface=\"Tahoma\"/><a:font script=\"Ethi\" typeface=\"Nyala\"/><a:font script=\"Beng\" typeface=\"Vrinda\"/><a:font script=\"Gujr\" typeface=\"Shruti\"/><a:font script=\"Khmr\" typeface=\"DaunPenh\"/><a:font script=\"Knda\" typeface=\"Tunga\"/><a:font script=\"Guru\" typeface=\"Raavi\"/><a:font script=\"Cans\" typeface=\"Euphemia\"/><a:font script=\"Cher\" typeface=\"Plantagenet Cherokee\"/><a:font script=\"Yiii\" typeface=\"Microsoft Yi Baiti\"/><a:font script=\"Tibt\" typeface=\"Microsoft Himalaya\"/><a:font script=\"Thaa\" typeface=\"MV Boli\"/><a:font script=\"Deva\" typeface=\"Mangal\"/><a:font script=\"Telu\" typeface=\"Gautami\"/><a:font script=\"Taml\" typeface=\"Latha\"/><a:font script=\"Syrc\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Orya\" typeface=\"Kalinga\"/><a:font script=\"Mlym\" typeface=\"Kartika\"/><a:font script=\"Laoo\" typeface=\"DokChampa\"/><a:font script=\"Sinh\" typeface=\"Iskoola Pota\"/><a:font script=\"Mong\" typeface=\"Mongolian Baiti\"/><a:font script=\"Viet\" typeface=\"Arial\"/><a:font script=\"Uigh\" typeface=\"Microsoft Uighur\"/><a:font script=\"Geor\" typeface=\"Sylfaen\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"50000\"/><a:satMod val=\"300000\"/></a:schemeClr></a:gs><a:gs pos=\"35000\"><a:schemeClr val=\"phClr\"><a:tint val=\"37000\"/><a:satMod val=\"300000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:tint val=\"15000\"/><a:satMod val=\"350000\"/></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"16200000\" scaled=\"1\"/></a:gradFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"100000\"/><a:shade val=\"100000\"/><a:satMod val=\"130000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:tint val=\"50000\"/><a:shade val=\"100000\"/><a:satMod val=\"350000\"/></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"16200000\" scaled=\"0\"/></a:gradFill></a:fillStyleLst><a:lnStyleLst><a:ln w=\"9525\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"><a:shade val=\"95000\"/><a:satMod val=\"105000\"/></a:schemeClr></a:solidFill><a:prstDash val=\"solid\"/></a:ln><a:ln w=\"25400\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/></a:ln><a:ln w=\"38100\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst><a:outerShdw blurRad=\"40000\" dist=\"20000\" dir=\"5400000\" rotWithShape=\"0\"><a:srgbClr val=\"000000\"><a:alpha val=\"38000\"/></a:srgbClr></a:outerShdw></a:effectLst></a:effectStyle><a:effectStyle><a:effectLst><a:outerShdw blurRad=\"40000\" dist=\"23000\" dir=\"5400000\" rotWithShape=\"0\"><a:srgbClr val=\"000000\"><a:alpha val=\"35000\"/></a:srgbClr></a:outerShdw></a:effectLst></a:effectStyle><a:effectStyle><a:effectLst><a:outerShdw blurRad=\"40000\" dist=\"23000\" dir=\"5400000\" rotWithShape=\"0\"><a:srgbClr val=\"000000\"><a:alpha val=\"35000\"/></a:srgbClr></a:outerShdw></a:effectLst><a:scene3d><a:camera prst=\"orthographicFront\"><a:rot lat=\"0\" lon=\"0\" rev=\"0\"/></a:camera><a:lightRig rig=\"threePt\" dir=\"t\"><a:rot lat=\"0\" lon=\"0\" rev=\"1200000\"/></a:lightRig></a:scene3d><a:sp3d><a:bevelT w=\"63500\" h=\"25400\"/></a:sp3d></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"40000\"/><a:satMod val=\"350000\"/></a:schemeClr></a:gs><a:gs pos=\"40000\"><a:schemeClr val=\"phClr\"><a:tint val=\"45000\"/><a:shade val=\"99000\"/><a:satMod val=\"350000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"20000\"/><a:satMod val=\"255000\"/></a:schemeClr></a:gs></a:gsLst><a:path path=\"circle\"><a:fillToRect l=\"50000\" t=\"-80000\" r=\"50000\" b=\"180000\"/></a:path></a:gradFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"80000\"/><a:satMod val=\"300000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"30000\"/><a:satMod val=\"200000\"/></a:schemeClr></a:gs></a:gsLst><a:path path=\"circle\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path></a:gradFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults><a:spDef><a:spPr/><a:bodyPr/><a:lstStyle/><a:style><a:lnRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:lnRef><a:fillRef idx=\"3\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"2\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></a:style></a:spDef><a:lnDef><a:spPr/><a:bodyPr/><a:lstStyle/><a:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"/></a:lnRef><a:fillRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"tx1\"/></a:fontRef></a:style></a:lnDef></a:objectDefaults><a:extraClrSchemeLst/></a:theme>";
-  var ORDEM_LEGENDA2 = 'Regra das cores: cada situação tem uma cor; o tom forte é COM saldo de geração e o tom fraco é SEM saldo. Se o cliente se encaixar em mais de um caso, vale a primeira desta ordem: 1) roxo forte e lilás fraco (boleto cancelado); 2) laranja (injeção zerada ou baixa); 3) verde, amarelo e azul (fatura nos meses); 4) vermelho (sem fatura em ambos os meses).';
+  var ORDEM_LEGENDA2 = 'Regra das cores: cada situação tem uma cor; o tom forte é COM saldo de geração e o tom fraco é SEM saldo. Se o cliente se encaixar em mais de um caso, vale a primeira desta ordem: 1) roxo forte e lilás fraco (boleto cancelado); 2) laranja (injeção menor que o consumo ou zerada); 3) verde, amarelo e azul (fatura nos meses); 4) vermelho (sem fatura em ambos os meses).';
 
-  function textosClasses(mes) {
+  function textosClasses(mes, tipo) {
+    if (tipo === 'faturas') {
+      var a1 = rotCurto(mes), u1 = usoDe(mes);
+      return {
+        verde: { titulo: '1 - Teve injeção em ' + a1, curto: '1 - Teve injeção em ' + a1.slice(0, 3), explica: 'Recebimento maior que zero no período de uso ' + u1 + '.' },
+        amarelo: { titulo: '2 - Não teve em ' + a1 + ', mas aparece no rateio em outros meses', curto: '2 - Não teve em ' + a1.slice(0, 3) + ', mas está no rateio em outros meses',
+          explica: 'Está no Relatório GD em outros períodos de uso. A coluna Justificativa diz o caso: entrou no rateio depois, teve antes e parou, ou está no rateio com recebimento zero.' },
+        vermelho: { titulo: '3 - Não aparece em nenhum mês', curto: '3 - Não aparece em nenhum mês, em nenhum XML',
+          explica: 'Não aparece em nenhum período de uso do Relatório GD (XML grande) nem nas faturas (XML pequeno) dos geradores.' }
+      };
+    }
     var a = rotCurto(mes), b = rotCurto(proximoMes(mes)), ua = usoDe(mes), ub = usoDe(proximoMes(mes));
     return {
       verde: { titulo: '1 - Teve injeção em ' + a + ' e em ' + b, curto: '1 - Teve injeção em ' + a.slice(0, 3) + ' e em ' + b.slice(0, 3),
@@ -164,13 +179,72 @@
     };
   }
 
+  /* ---------------- planilha do gateway de pagamento (faturas do sistema) ---------------- */
+  /** matriz = linhas da aba de faturas do gateway. Devolve { instalação: [{ mes:'2026-10', status, cons, inj, saldo }] } ou null. */
+  function lerGateway(matriz) {
+    var h = -1;
+    for (var i = 0; i < Math.min(matriz.length, 20); i++) {
+      var l = (matriz[i] || []).map(norm);
+      if (l.indexOf('instalacao') >= 0 && l.some(function (c) { return /mes\s*refer/.test(c); })) { h = i; break; }
+    }
+    if (h < 0) return null;
+    var cab = (matriz[h] || []).map(norm);
+    function col(re) { for (var c = 0; c < cab.length; c++) if (re.test(cab[c])) return c; return -1; }
+    var ci = cab.indexOf('instalacao'), cm = col(/mes\s*refer/), cs = col(/^status da fatura/), cc = col(/^total consumo/),
+      cj = col(/^injecao cooperativa/), cd = col(/^saldo de geracao/), cv = col(/^valor do boleto$/);
+    var out = {}, n = 0;
+    matriz.slice(h + 1).forEach(function (l) {
+      var inst = digitos(l[ci]); if (!inst) return;
+      var mm = /\b(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*\s*\/?\s*(\d{4})/.exec(String(l[cm] || '').toUpperCase());
+      if (!mm) return;
+      (out[inst] = out[inst] || []).push({ mes: mm[2] + '-' + ('0' + (ABREV.indexOf(mm[1]) + 1)).slice(-2), status: String(cs >= 0 ? l[cs] : '').trim(),
+        cons: num(cc >= 0 ? l[cc] : 0), inj: num(cj >= 0 ? l[cj] : 0), saldo: num(cd >= 0 ? l[cd] : 0), valor: num(cv >= 0 ? l[cv] : 0) });
+      n++;
+    });
+    return { porInst: out, faturas: n };
+  }
+  function injErrada(f) { return f.inj === 0 || f.inj < f.cons; }
+  function descFat(rot, f) {
+    return rot + ': ' + (f.status || 'sem status') + ' · consumo ' + br0(f.cons) + ' kWh · injeção ' + br0(f.inj) + ' kWh' +
+      (f.inj < f.cons ? ' (faltou ' + br0(f.cons - f.inj) + ')' : '') + ' · saldo ' + String(f.saldo).replace('.', ',');
+  }
+  function br0(v) { return Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); }
+  /** Cor da Legenda 2 para uma instalação. tipo 'contratos' = mês e seguinte; 'faturas' = só o mês. */
+  function classificarLegenda2(fats, mes, tipo, injecaoXml) {
+    if (tipo === 'faturas') {
+      var ant = fats.filter(function (f) { return f.mes < mes; }).sort(function (x, y) { return y.mes.localeCompare(x.mes); });
+      var ultMes = ant.length ? ant[0].mes : null, ult = ant.filter(function (f) { return f.mes === ultMes; });
+      var temSaldo = ult.some(function (f) { return f.saldo > 0; });
+      var base = ult.length ? 'Última fatura no sistema: ' + ult.map(function (f) { return rotCurto(f.mes) + ' (' + (f.status || 'sem status') + ') · valor R$ ' + br(f.valor) + ' · saldo ' + br0(f.saldo); }).join(' | ')
+        : 'Nenhuma fatura anterior no sistema';
+      var kk = temSaldo ? 'Verde' : (injecaoXml ? 'Azul' : 'Vermelho');
+      return { nome: kk, texto: base + (kk === 'Azul' ? ' · injeção em ' + rotCurto(mes) + ' no XML: ' + br0(injecaoXml) + ' kWh' : '') };
+    }
+    var a = rotCurto(mes), b = proximoMes(mes);
+    var o = fats.filter(function (f) { return f.mes === mes; }), nv = b ? fats.filter(function (f) { return f.mes === b; }) : [];
+    var sal = function (l) { return l.some(function (f) { return f.saldo > 0; }); };
+    var cancel = function (l) { return l.length && l.every(function (f) { return /cancel/i.test(f.status); }); };
+    var k;
+    if (o.length && !nv.length && cancel(o)) k = sal(o) ? 'Roxo forte' : 'Lilás fraco';
+    else if (o.concat(nv).some(injErrada)) k = 'Laranja';
+    else if (tipo === 'faturas') k = o.length ? 'Verde' : 'Vermelho';
+    else if (o.length && nv.length) k = 'Verde';
+    else if (o.length) k = sal(o) ? 'Amarelo forte' : 'Amarelo fraco';
+    else if (nv.length) k = sal(nv) ? 'Azul forte' : 'Azul fraco';
+    else k = 'Vermelho';
+    var d = o.map(function (f) { return descFat(a, f); }).concat(nv.map(function (f) { return descFat(rotCurto(b), f); })).join(' | ');
+    return { nome: k, texto: d || ('Nenhuma fatura de ' + a + (b ? ' nem de ' + rotCurto(b) : '') + ' no sistema') };
+  }
+
   /**
    * dados = { grande: [{ger, rel, arq, linhas:[...]}], pequeno: [{ger, rel, arq, faturas:[...]}] }
-   * opcoes = { soSemFatura: true }
+   * opcoes = { tipo: 'contratos' | 'faturas', soSemFatura: true, gateway: lerGateway(...), gatewayNome, dataXml: 'dd/mm/aaaa' }
    */
   function auditar(plan, dados, mes, opcoes) {
     opcoes = opcoes || {};
-    var ref = usoDe(mes), seg = usoDe(proximoMes(mes)), T = textosClasses(mes), A = rotCurto(mes), B = rotCurto(proximoMes(mes));
+    var tipo = opcoes.tipo === 'faturas' ? 'faturas' : 'contratos', um = tipo === 'faturas';
+    var ref = usoDe(mes), seg = usoDe(proximoMes(mes)), T = textosClasses(mes, tipo), A = rotCurto(mes), B = rotCurto(proximoMes(mes));
+    var gw = opcoes.gateway && opcoes.gateway.porInst, cont2 = {};
     var porInst = {}, porUc = {}, fatInst = {}, fatUc = {};
     function add(mapa, k, v) { if (!k) return; (mapa[k] = mapa[k] || []).push(v); }
     (dados.grande || []).forEach(function (a) {
@@ -197,7 +271,24 @@
       var ss = s.slice().sort(function (x, y) { return dataOrd(y.f.emis).localeCompare(dataOrd(x.f.emis)); });
       var fat = ss.length ? ' Fatura ' + ss[0].f.mes + ' emitida em ' + ss[0].f.emis + ' (' + ss[0].arq + ').' : ' Sem fatura nos XMLs pequenos.';
       var k, j;
-      if (o && n) { k = 'verde'; j = 'Teve injeção em ' + A + ' (' + br(ro) + ' kWh) e em ' + B + ' (' + br(rn) + ' kWh).' + fat; }
+      if (um) {
+        if (o) { k = 'verde'; j = 'Teve injeção em ' + A + ' (' + br(ro) + ' kWh).' + fat; }
+        else if (b.length || s.length) {
+          k = 'amarelo'; var c1;
+          if (primeiro !== '—' && primeiro > ref) {
+            if (inj.length) { j = 'Entrou no rateio depois: primeiro mês de uso ' + primeiro + ', já com injeção em ' + inj.join(', ') + '.'; c1 = 'Entrou no rateio depois, já com injeção'; }
+            else { j = 'Entrou no rateio depois: primeiro mês de uso ' + primeiro + ', ainda sem injeção.'; c1 = 'Entrou no rateio depois, ainda sem injeção'; }
+          } else if (inj.length && inj[inj.length - 1] < ref) {
+            j = 'Teve injeção de ' + inj[0] + ' até ' + inj[inj.length - 1] + ' e parou.' + (pres[ref] ? ' Em ' + A + ' aparece no rateio com recebimento zero.' : ' Não aparece em ' + A + '.');
+            c1 = 'Teve injeção antes e parou';
+          } else if (!b.length) { j = 'Tem fatura nos XMLs pequenos, mas não aparece no Relatório GD.' + fat; c1 = 'Só no XML pequeno'; }
+          else { j = 'Está no rateio em ' + A + ', mas com recebimento zero.' + (inj.length ? ' Teve injeção em ' + inj.join(', ') + '.' : ''); c1 = 'No rateio com recebimento zero'; }
+          sub[c1] = (sub[c1] || 0) + 1;
+        } else {
+          k = 'vermelho'; j = 'Não aparece em nenhum período de uso do Relatório GD nem nas faturas dos geradores.';
+          if (pelaUc) j += uc ? ' Planilha sem nº de instalação: procurada pela UC e não encontrada.' : ' Planilha sem nº de instalação e sem UC.';
+        }
+      } else if (o && n) { k = 'verde'; j = 'Teve injeção em ' + A + ' (' + br(ro) + ' kWh) e em ' + B + ' (' + br(rn) + ' kWh).' + fat; }
       else if (n) { k = 'azul'; j = 'Não teve injeção em ' + A + '. Começou a receber em ' + B + ' (' + br(rn) + ' kWh). Primeiro mês de uso no rateio: ' + primeiro + '.' + fat; }
       else if (b.length || s.length) {
         k = 'amarelo';
@@ -226,8 +317,19 @@
       var hist = Object.keys(UG).sort().reverse().map(function (kk) { var p = kk.split('|'); return p[0] + ': ' + br(UG[kk]) + ' kWh' + (multi ? ' (' + p[1] + ')' : ''); });
       var arqs = {}; b.forEach(function (x) { arqs[x.ger + '\\' + x.rel + '\\' + x.arq] = 1; });
       var quotas = {}; b.forEach(function (x) { if (x.l.quota) quotas[x.l.quota] = 1; });
+      var gx = null;
+      if (um) {
+        gx = { cons: 0, rec: 0, comp: 0, salAnt: 0, sal: 0, tem: false, fCons: null, fTot: null, fMes: '' };
+        b.forEach(function (x) { if (x.l.uso === ref) { gx.tem = true; gx.cons += x.l.cons || 0; gx.rec += x.l.rec; gx.comp += x.l.comp || 0; gx.salAnt += x.l.salAnt || 0; gx.sal += x.l.sal || 0; } });
+        var fm = ss.filter(function (x) { return String(x.f.mes).toUpperCase() === A; })[0];
+        if (fm) { gx.fCons = fm.f.consumo; gx.fTot = r2(fm.f.tot); gx.fMes = fm.f.mes; gx.fKwh = fm.f.kwh; }
+        ['cons', 'rec', 'comp', 'salAnt', 'sal'].forEach(function (c) { gx[c] = r2(gx[c]); });
+        gx.injecao = gx.rec > 0 || gx.sal > 0;
+      }
+      var leg2 = gw ? classificarLegenda2(gw[inst] || [], mes, tipo, gx && gx.injecao ? (gx.rec || gx.sal) : 0) : null;
+      if (leg2) cont2[leg2.nome] = (cont2[leg2.nome] || 0) + 1;
       resultados.push({
-        classe: k, titulo: T[k].titulo, justificativa: j,
+        classe: k, titulo: T[k].titulo, justificativa: j, leg2: leg2, gx: gx,
         ref: { tem: o, kwh: r2(ro) }, seg: { tem: n, kwh: r2(rn) }, primeiro: primeiro, ultimoInj: ultimoInj,
         geradores: gers, onde: b.length && s.length ? 'XML grande e XML pequeno' : b.length ? 'Só XML grande' : s.length ? 'Só XML pequeno' : 'Nenhum XML',
         grande: { arquivos: Object.keys(arqs).sort(), quotas: Object.keys(quotas).sort(), historico: hist },
@@ -240,53 +342,89 @@
     (dados.pequeno || []).forEach(function (a) { var k2 = a.ger + '\\' + a.rel; porPasta[k2] = porPasta[k2] || { linhas: 0, faturas: 0, arquivos: 0 }; porPasta[k2].faturas += a.faturas.length; porPasta[k2].arquivos++; });
     Object.keys(porPasta).sort().forEach(function (k2) { estat.push({ pasta: k2, linhas: porPasta[k2].linhas, faturas: porPasta[k2].faturas, arquivos: porPasta[k2].arquivos }); });
     return { mes: mes, plan: plan, resultados: resultados, contagem: cont, subAmarelo: sub, porGerador: porGer, pastas: estat,
-      auditadas: cont.verde + cont.azul + cont.amarelo + cont.vermelho, textos: T };
+      auditadas: cont.verde + cont.azul + cont.amarelo + cont.vermelho, textos: T, tipo: tipo, classes: um ? ['verde', 'amarelo', 'vermelho'] : ['verde', 'azul', 'amarelo', 'vermelho'],
+      contagem2: gw ? cont2 : null, gatewayNome: opcoes.gatewayNome || '', dataXml: opcoes.dataXml || '' };
   }
 
   /* ---------------- Excel ---------------- */
   var BORDA = { style: 'thin', color: { rgb: '808080' } };
   var BORDAS = { top: BORDA, bottom: BORDA, left: BORDA, right: BORDA };
-  var CAB = { B: '1D5FC2', S: '1E874B', C: '404040' };
+  var CAB = { B: '1D5FC2', S: '1E874B', C: '404040', L: 'C65911', G: '7030A0' };
 
-  function colunasNovas(mes) {
-    var A = rotCurto(mes), B = rotCurto(proximoMes(mes));
-    return [
-      ['Classificação', 'C', 40], ['Justificativa', 'C', 60],
-      ['Injeção em ' + A + ' (uso ' + usoDe(mes) + ')', 'C', 14], ['Recebimento ' + A + ' (kWh)', 'C', 14],
-      ['Injeção em ' + B + ' (uso ' + usoDe(proximoMes(mes)) + ')', 'C', 14], ['Recebimento ' + B + ' (kWh)', 'C', 14],
-      ['Primeiro mês de uso no rateio', 'C', 14], ['Último mês de uso com injeção', 'C', 14],
-      ['Gerador onde foi encontrado', 'C', 32], ['Encontrado em', 'C', 18],
-      ['XML grande – Pasta / arquivo', 'B', 56], ['XML grande – Quota', 'B', 12], ['XML grande – Histórico por período de uso (recebimento kWh)', 'B', 40],
-      ['XML pequeno – Pasta / arquivo', 'S', 44], ['XML pequeno – Mês da conta', 'S', 12], ['XML pequeno – Emissão', 'S', 12], ['XML pequeno – Vencimento', 'S', 12],
-      ['XML pequeno – Energia compensada (kWh)', 'S', 14], ['XML pequeno – Valor compensado na fatura (R$)', 'S', 16],
-      ['XML pequeno – Valor total da fatura (R$)', 'S', 14], ['XML pequeno – Nota fiscal', 'S', 13]
-    ];
+  /** Colunas novas: [título, grupo, largura, chave, à esquerda]. Faturas Pendentes não tem as colunas do mês seguinte. */
+  function colunasNovas(mes, tipo) {
+    var A = rotCurto(mes), B = rotCurto(proximoMes(mes)), um = tipo === 'faturas';
+    var c = [
+      ['Classificação', 'C', 40, 'titulo', 1], ['Justificativa', 'C', 60, 'justificativa', 1],
+      ['Injeção em ' + A + ' (uso ' + usoDe(mes) + ')', 'C', 14, 'refTem'], ['Recebimento ' + A + ' (kWh)', 'C', 14, 'refKwh']];
+    if (!um) c.push(['Injeção em ' + B + ' (uso ' + usoDe(proximoMes(mes)) + ')', 'C', 14, 'segTem'], ['Recebimento ' + B + ' (kWh)', 'C', 14, 'segKwh']);
+    if (um) c.push(['Gerar com os valores do XML? (sem saldo no sistema, com injeção/saldo no XML)', 'G', 18, 'xGerar'],
+      ['XML grande – Consumo ' + A + ' (kWh)', 'G', 13, 'xCons'], ['XML grande – Injeção recebida ' + A + ' (kWh)', 'G', 13, 'xRec'],
+      ['XML grande – Energia compensada ' + A + ' (kWh)', 'G', 13, 'xComp'], ['XML grande – Saldo anterior (kWh)', 'G', 13, 'xSalAnt'], ['XML grande – Saldo atual (kWh)', 'G', 13, 'xSal'],
+      ['XML pequeno – Consumo na fatura CEMIG de ' + A + ' (kWh)', 'G', 14, 'xFCons'], ['XML pequeno – Energia compensada na fatura CEMIG (kWh)', 'G', 14, 'xFKwh'],
+      ['XML pequeno – Valor da fatura CEMIG de ' + A + ' (R$)', 'G', 14, 'xFTot']);
+    return c.concat([
+      ['Primeiro mês de uso no rateio', 'C', 14, 'primeiro'], ['Último mês de uso com injeção', 'C', 14, 'ultimoInj'],
+      ['Gerador onde foi encontrado', 'C', 32, 'geradores', 1], ['Encontrado em', 'C', 18, 'onde'],
+      ['XML grande – Pasta / arquivo', 'B', 56, 'gArq', 1], ['XML grande – Quota', 'B', 12, 'gQuota'], ['XML grande – Histórico por período de uso (recebimento kWh)', 'B', 40, 'gHist', 1],
+      ['XML pequeno – Pasta / arquivo', 'S', 44, 'pArq', 1], ['XML pequeno – Mês da conta', 'S', 12, 'pMes'], ['XML pequeno – Emissão', 'S', 12, 'pEmis'], ['XML pequeno – Vencimento', 'S', 12, 'pVenc'],
+      ['XML pequeno – Energia compensada (kWh)', 'S', 14, 'pKwh'], ['XML pequeno – Valor compensado na fatura (R$)', 'S', 16, 'pRs'],
+      ['XML pequeno – Valor total da fatura (R$)', 'S', 14, 'pTot'], ['XML pequeno – Nota fiscal', 'S', 13, 'pNf']
+    ]);
   }
   function valoresNovos(r) {
     function um(lista) { return lista.length === 0 ? '—' : lista.length === 1 ? lista[0] : lista.map(function (v) { return typeof v === 'number' ? br(v) : String(v); }).join('\n'); }
     var p = r.pequeno;
-    return [r.titulo, r.justificativa, r.ref.tem ? 'Sim' : 'Não', r.ref.kwh, r.seg.tem ? 'Sim' : 'Não', r.seg.kwh, r.primeiro, r.ultimoInj,
-      r.geradores.join('\n') || '—', r.onde, r.grande.arquivos.join('\n') || '—', r.grande.quotas.join(' | ') || '—', r.grande.historico.join('\n') || '—',
-      um(p.map(function (x) { return x.arq; })), um(p.map(function (x) { return x.mes; })), um(p.map(function (x) { return x.emis; })), um(p.map(function (x) { return x.venc; })),
-      um(p.map(function (x) { return x.kwh; })), um(p.map(function (x) { return x.rs; })), um(p.map(function (x) { return x.tot; })), um(p.map(function (x) { return x.nf; }))];
+    return { titulo: r.titulo, justificativa: r.justificativa, refTem: r.ref.tem ? 'Sim' : 'Não', refKwh: r.ref.kwh, segTem: r.seg.tem ? 'Sim' : 'Não', segKwh: r.seg.kwh,
+      primeiro: r.primeiro, ultimoInj: r.ultimoInj, geradores: r.geradores.join('\n') || '—', onde: r.onde,
+      gArq: r.grande.arquivos.join('\n') || '—', gQuota: r.grande.quotas.join(' | ') || '—', gHist: r.grande.historico.join('\n') || '—',
+      pArq: um(p.map(function (x) { return x.arq; })), pMes: um(p.map(function (x) { return x.mes; })), pEmis: um(p.map(function (x) { return x.emis; })), pVenc: um(p.map(function (x) { return x.venc; })),
+      pKwh: um(p.map(function (x) { return x.kwh; })), pRs: um(p.map(function (x) { return x.rs; })), pTot: um(p.map(function (x) { return x.tot; })), pNf: um(p.map(function (x) { return x.nf; })),
+      xGerar: r.leg2 && r.leg2.nome === 'Azul' ? 'Sim' : 'Não',
+      xCons: r.gx && r.gx.tem ? r.gx.cons : '—', xRec: r.gx && r.gx.tem ? r.gx.rec : '—', xComp: r.gx && r.gx.tem ? r.gx.comp : '—',
+      xSalAnt: r.gx && r.gx.tem ? r.gx.salAnt : '—', xSal: r.gx && r.gx.tem ? r.gx.sal : '—',
+      xFCons: r.gx && r.gx.fCons != null ? r.gx.fCons : '—', xFKwh: r.gx && r.gx.fCons != null ? r.gx.fKwh : '—', xFTot: r.gx && r.gx.fTot != null ? r.gx.fTot : '—' };
   }
   function celulaOriginal(v) {
     if (v instanceof Date) return { t: 'd', v: v, z: 'dd/mm/yyyy' };
     if (typeof v === 'number') return Number.isInteger(v) && Math.abs(v) >= 1e10 ? { t: 's', v: String(v) } : { t: 'n', v: v };
     return { t: 's', v: v == null ? '' : String(v).replace(/\r\n?/g, '\n') };
   }
+  /** Nota da data em que os XMLs foram baixados. */
+  function notaXml(res) {
+    if (!res.dataXml) return '';
+    var m = res.tipo === 'faturas' ? rotCurto(res.mes) : rotCurto(proximoMes(res.mes));
+    return 'Atenção: os XMLs (Relatório GD e faturas diárias) foram baixados em ' + res.dataXml + '. Faturas de ' + m +
+      ' emitidas depois dessa data podem não aparecer nesta auditoria; com um XML novo, os dados podem mudar.';
+  }
+  /** Colunas fixas do cliente (onde vai a cor da Legenda 2): do início até a última entre ID/Nome/CPF/Instalação. */
+  function colunasCliente(plan) {
+    var ult = plan.idx.inst;
+    plan.cab.forEach(function (h, c) { var n = norm(h); if (c <= 5 && (/^id$/.test(n) || /nome|cliente/.test(n) || /cpf|cnpj/.test(n) || /^instala/.test(n))) ult = Math.max(ult, c); });
+    return Math.max(ult, 0) + 1;
+  }
 
   function gerarExcel(res, X) {
-    var plan = res.plan, mes = res.mes, cols = colunasNovas(mes), nOrig = plan.cab.length, wb = X.utils.book_new();
-    var enc = X.utils.encode_cell;
+    var plan = res.plan, mes = res.mes, tipo = res.tipo || 'contratos', um = tipo === 'faturas';
+    var cols = colunasNovas(mes, tipo), nOrig = plan.cab.length, wb = X.utils.book_new(), classes = res.classes || ['verde', 'azul', 'amarelo', 'vermelho'];
+    var enc = X.utils.encode_cell, A = rotCurto(mes), B = um ? null : rotCurto(proximoMes(mes)), nota = notaXml(res);
+    var LEG2 = LEGENDA2(A, B), corLeg2 = {}; LEG2.forEach(function (x) { corLeg2[x.nome] = x; });
+    var temLeg2 = !!res.contagem2;
+    if (temLeg2) cols = cols.concat([[um ? 'Legenda 2 – O que fazer (saldo no sistema e injeção no XML)' : 'Legenda 2 – Fatura no sistema (' + A + ' e ' + B + ')', 'L', 60, 'leg2', 1]]);
+    var oQue = um ? 'Faturas pendentes' : 'Contratos sem faturas';
+    var abaDados = um ? 'Faturas pendentes' : 'Faturas não geradas';
 
     /* Resumo */
-    var R = [['Auditoria XML – Contratos sem faturas (' + rotCurto(mes) + ') – por período de uso'], ['Linhas auditadas (Contrato sem faturas)', '', res.auditadas], [],
-      ['Classificação', 'O que significa', 'Quantidade']];
-    var corR = {};
-    ['verde', 'azul', 'amarelo', 'vermelho'].forEach(function (k) { corR[R.length] = CL[k].cor; R.push([res.textos[k].titulo, res.textos[k].explica, res.contagem[k]]); });
-    R.push([]); var hAm = R.length; R.push(['Detalhe da classificação 3 (amarelo)', '', 'Quantidade']);
+    var R = [['Auditoria XML – ' + oQue + ' (' + A + ') – por período de uso'], ['Linhas auditadas', '', res.auditadas], [nota], ['Classificação (Legenda 1 – XML)', 'O que significa', 'Quantidade']];
+    var corR = {}, branco = {};
+    classes.forEach(function (k) { corR[R.length] = CL[k].cor; R.push([res.textos[k].titulo, res.textos[k].explica, res.contagem[k]]); });
+    R.push([]); var hAm = R.length; R.push(['Detalhe do amarelo', '', 'Quantidade']);
     Object.keys(res.subAmarelo).sort().forEach(function (k) { R.push([k, '', res.subAmarelo[k]]); });
+    var hL2 = -1;
+    if (temLeg2) {
+      R.push([]); hL2 = R.length; R.push([um ? 'Legenda 2 – O que fazer' : 'Legenda 2 – Fatura no sistema', res.gatewayNome ? 'Planilha do gateway: ' + res.gatewayNome : '', 'Quantidade']);
+      LEG2.forEach(function (x) { if (res.contagem2[x.nome]) { corR[R.length] = x.cor; if (x.letra === 'FFFFFF') branco[R.length] = 1; R.push([x.nome, x.texto, res.contagem2[x.nome]]); } });
+    }
     R.push([]); var hG = R.length; R.push(['Gerador onde a instalação foi encontrada', '', 'Instalações']);
     Object.keys(res.porGerador).sort(function (a, b) { return res.porGerador[b] - res.porGerador[a]; }).forEach(function (g) { R.push([g, '', res.porGerador[g]]); });
     R.push([]); var hP = R.length; R.push(['Arquivos lidos (pasta do gerador \\ relatório)', 'Linhas no XML grande / faturas no XML pequeno', 'Arquivos']);
@@ -295,36 +433,43 @@
     Object.keys(wr).forEach(function (a) {
       if (a[0] === '!') return; var c = X.utils.decode_cell(a), st = { alignment: { wrapText: true, vertical: 'center' } };
       if (c.r === 0) st.font = { bold: true, sz: 14 };
-      if (c.r === 3 || c.r === hAm || c.r === hG || c.r === hP) { st.font = { bold: true, color: { rgb: 'FFFFFF' } }; st.fill = { patternType: 'solid', fgColor: { rgb: '404040' } }; }
-      if (corR[c.r] && c.c === 0) { st.fill = { patternType: 'solid', fgColor: { rgb: corR[c.r] } }; st.font = { bold: true }; }
+      if (c.r === 2) st.font = { bold: true, color: { rgb: 'C00000' } };
+      if (c.r === 3 || c.r === hAm || c.r === hG || c.r === hP || c.r === hL2) { st.font = { bold: true, color: { rgb: 'FFFFFF' } }; st.fill = { patternType: 'solid', fgColor: { rgb: '404040' } }; }
+      if (corR[c.r] && c.c === 0) { st.fill = { patternType: 'solid', fgColor: { rgb: corR[c.r] } }; st.font = { bold: true, color: { rgb: branco[c.r] ? 'FFFFFF' : '000000' } }; }
       wr[a].s = st;
     });
+    wr['!merges'] = nota ? [{ s: { r: 2, c: 0 }, e: { r: 2, c: 2 } }] : [];
+    wr['!rows'] = []; if (nota) wr['!rows'][2] = { hpt: 34 };
     wr['!cols'] = [{ wch: 62 }, { wch: 80 }, { wch: 14 }];
     X.utils.book_append_sheet(wb, wr, 'Resumo XML');
 
     /* Legenda */
-    var A = rotCurto(mes), B = rotCurto(proximoMes(mes));
-    var L = [['', 'Legenda – Auditoria XML (aba Faturas não geradas)'], [], ['Cor', 'Classificação', 'O que significa']], corL = {}, cinza = {}, negrito = {};
-    ['verde', 'azul', 'amarelo', 'vermelho'].forEach(function (k) { corL[L.length] = CL[k].cor; L.push(['', res.textos[k].titulo, res.textos[k].explica]); });
+    var L = [['', 'Legenda – Auditoria XML (aba ' + abaDados + ')'], ['', nota], ['Cor', 'Classificação', 'O que significa']], corL = {}, cinza = {}, negrito = {};
+    classes.forEach(function (k) { corL[L.length] = CL[k].cor; L.push(['', res.textos[k].titulo, res.textos[k].explica]); });
     L.push([]); cinza[L.length] = 1; L.push(['', 'Casos do amarelo (coluna Justificativa)', '']);
-    [['Entrou no rateio depois', 'O primeiro mês de uso no rateio é depois de ' + B + ', com ou sem injeção nesses meses.'],
-      ['Teve injeção antes e parou', 'Teve recebimento em meses anteriores a ' + A + ' e não teve em ' + A + ' nem em ' + B + '.'],
-      ['Está no rateio com recebimento zero', 'Aparece em ' + A + ' ou ' + B + ' no Relatório GD, mas o recebimento é zero.'],
-      ['Teve em ' + A + ' e não teve em ' + B, 'Recebeu em ' + A + ' e não recebeu em ' + B + ' – verificar.']].forEach(function (x) { corL[L.length] = 'amarelo2'; L.push(['', x[0], x[1]]); });
+    var casos = [['Entrou no rateio depois', 'O primeiro mês de uso no rateio é depois de ' + (um ? A : B) + ', com ou sem injeção.'],
+      ['Teve injeção antes e parou', 'Teve recebimento em meses anteriores a ' + A + ' e não teve em ' + A + (um ? '' : ' nem em ' + B) + '.'],
+      ['Está no rateio com recebimento zero', 'Aparece em ' + A + (um ? '' : '/' + B) + ' no Relatório GD, mas o recebimento é zero.']];
+    if (!um) casos.push(['Teve em ' + A + ' e não teve em ' + B, 'Recebeu em ' + A + ' e não recebeu em ' + B + ' – verificar.']);
+    casos.forEach(function (x) { corL[L.length] = 'amarelo2'; L.push(['', x[0], x[1]]); });
     L.push([]); cinza[L.length] = 1; L.push(['', 'Como ler as colunas', '']);
     var letra = function (c) { return X.utils.encode_col(c); };
-    [['Mês = período de uso', A + ' = período de uso ' + usoDe(mes) + ' · ' + B + ' = período de uso ' + usoDe(proximoMes(mes)) + ' (Relatório GD).', null],
-      ['Colunas ' + letra(nOrig) + ' a ' + letra(nOrig + 9) + ' (cinza)', 'Classificação, justificativa, injeção em ' + A + ' e ' + B + ' (Sim/Não e kWh), primeiro mês de uso no rateio, último mês com injeção, gerador e onde foi encontrado.', null],
-      ['Colunas ' + letra(nOrig + 10) + ' a ' + letra(nOrig + 12) + ' (azul)', 'XML grande – Relatório GD dentro do zip do gerador: pasta/arquivo, quota e histórico de recebimento (kWh) por período de uso.', 'DDEBF7'],
-      ['Colunas ' + letra(nOrig + 13) + ' a ' + letra(nOrig + 20) + ' (verde)', 'XML pequeno – fatura do dia (_AAAAMMDD.xml): pasta/arquivo, mês da conta, emissão, vencimento, energia compensada (kWh e R$), valor total e nota fiscal.', 'E2EFDA'],
-      ['Vários meses ou faturas', 'Cada um fica numa linha dentro da célula, do mais recente para o mais antigo, na mesma ordem em todas as colunas.', null],
-      ['Colunas fixas', 'As colunas do cliente até a Instalação ficam fixas ao rolar para o lado; o cabeçalho fica fixo ao rolar para baixo.', null]].forEach(function (x) { if (x[2]) corL[L.length] = 'col:' + x[2]; negrito[L.length] = 1; L.push(['', x[0], x[1]]); });
-    // Legenda 2: fatura no sistema da empresa (classificação manual nas colunas fixas)
+    function faixa(g) { var i0 = -1, i1 = -1; cols.forEach(function (c, i) { if (c[1] === g) { if (i0 < 0) i0 = i; i1 = i; } }); return letra(nOrig + i0) + (i1 > i0 ? ' a ' + letra(nOrig + i1) : ''); }
+    var ler = [['Mês = período de uso', A + ' = período de uso ' + usoDe(mes) + (um ? '' : ' · ' + B + ' = período de uso ' + usoDe(proximoMes(mes))) + ' (Relatório GD).', null],
+      ['Colunas ' + faixa('C') + ' (cinza)', 'Classificação, justificativa, injeção em ' + A + (um ? '' : ' e ' + B) + ' (Sim/Não e kWh), primeiro mês de uso no rateio, último mês com injeção, gerador e onde foi encontrado.', null],
+      ['Colunas ' + faixa('B') + ' (azul)', 'XML grande – Relatório GD dentro do zip do gerador: pasta/arquivo, quota e histórico de recebimento (kWh) por período de uso.', 'DDEBF7'],
+      ['Colunas ' + faixa('S') + ' (verde)', 'XML pequeno – fatura do dia (_AAAAMMDD.xml): pasta/arquivo, mês da conta, emissão, vencimento, energia compensada (kWh e R$), valor total e nota fiscal.', 'E2EFDA']];
+    if (um) ler.push(['Colunas ' + faixa('G') + ' (roxo)', 'Valores do XML para gerar a fatura manualmente: "Gerar com os valores do XML?" = Sim quando o cliente não tem saldo no sistema, mas o XML mostra injeção ou saldo no mês (filtre por Sim). Do XML grande: consumo, injeção recebida, energia compensada, saldo anterior e atual do período de uso ' + usoDe(mes) + '. Do XML pequeno: consumo, energia compensada e valor da fatura da CEMIG do mês.', 'EDE3F5']);
+    if (temLeg2) ler.push(['Coluna ' + faixa('L') + ' (laranja)', 'Legenda 2 – de onde veio a cor das colunas do cliente: status da fatura no sistema, consumo, injeção, quanto faltou e saldo.', 'FCE4D6']);
+    ler.push(['Vários meses ou faturas', 'Cada um fica numa linha dentro da célula, do mais recente para o mais antigo, na mesma ordem em todas as colunas.', null],
+      ['Colunas fixas', 'As colunas do cliente até a Instalação ficam fixas ao rolar para o lado; o cabeçalho fica fixo ao rolar para baixo.', null]);
+    ler.forEach(function (x) { if (x[2]) corL[L.length] = 'col:' + x[2]; negrito[L.length] = 1; L.push(['', x[0], x[1]]); });
     var leg2 = {};
-    L.push([]); cinza[L.length] = 1; L.push(['', 'Legenda 2 – Fatura no sistema da empresa (classificação manual)', '']);
-    negrito[L.length] = 1; L.push(['', 'Onde pintar', 'Nas colunas fixas do cliente (ID, Nome do cliente, CPF/CNPJ e Instalação), conferindo no sistema da empresa as faturas de ' + A + ' e de ' + B + '. Quem classifica é a equipe; a plataforma só traz a legenda.']);
-    LEGENDA2(A, B).forEach(function (x) { leg2[L.length] = x; L.push(['', x.nome, x.texto]); });
-    negrito[L.length] = 1; L.push(['', 'Como ler', ORDEM_LEGENDA2]);
+    L.push([]); cinza[L.length] = 1; L.push(['', um ? 'Legenda 2 – O que fazer com a fatura pendente' : 'Legenda 2 – Fatura no sistema da empresa', '']);
+    negrito[L.length] = 1; L.push(['', 'Onde fica', 'Nas colunas fixas do cliente' + (temLeg2 ? ', pintada automaticamente com a planilha do gateway de pagamento' + (res.gatewayNome ? ' (' + res.gatewayNome + ')' : '') + '. A coluna "Legenda 2" (no final) mostra de onde veio cada cor.' : '. Sem a planilha do gateway, a equipe pinta à mão conferindo no sistema.')]);
+    LEG2.forEach(function (x) { leg2[L.length] = x; L.push(['', x.nome, x.texto]); });
+    if (!um) { negrito[L.length] = 1; L.push(['', 'Como ler', ORDEM_LEGENDA2]); }
+    else { negrito[L.length] = 1; L.push(['', 'Como ler', 'O saldo de geração é o da última fatura do cliente no sistema (o mês passado). A injeção do mês vem do XML grande (Relatório GD). Ordem: 1) verde (tem saldo); 2) azul (sem saldo, com injeção no XML); 3) vermelho (sem saldo e sem injeção).']); }
     negrito[L.length] = 1; L.push(['', 'Como pintar no Excel', COMO_PINTAR]);
     var wl = X.utils.aoa_to_sheet(L);
     for (var lr = 2; lr < L.length; lr++) {
@@ -342,11 +487,12 @@
       }
     }
     wl[enc({ r: 0, c: 1 })].s = { font: { bold: true, sz: 14 } };
+    if (nota) { wl[enc({ r: 1, c: 1 })].s = { font: { bold: true, color: { rgb: 'C00000' } }, alignment: { wrapText: true, vertical: 'center' } }; wl['!merges'] = [{ s: { r: 1, c: 1 }, e: { r: 1, c: 2 } }]; wl['!rows'] = [null, { hpt: 34 }]; }
     wl['!cols'] = [{ wch: 6 }, { wch: 62 }, { wch: 95 }];
     X.utils.book_append_sheet(wb, wl, 'Legenda');
 
-    /* Faturas não geradas */
-    var ws = {}, linhasAltura = [{ hpt: 60 }];
+    /* Dados */
+    var ws = {}, linhasAltura = [{ hpt: 60 }], nCli = colunasCliente(plan);
     plan.cab.forEach(function (h, c) { ws[enc({ r: 0, c: c })] = { t: 's', v: h, s: { font: { bold: true }, alignment: { vertical: 'center', wrapText: true }, border: BORDAS } }; });
     cols.forEach(function (cdef, j) {
       ws[enc({ r: 0, c: nOrig + j })] = { t: 's', v: cdef[0], s: { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { patternType: 'solid', fgColor: { rgb: CAB[cdef[1]] } },
@@ -354,14 +500,21 @@
     });
     plan.linhas.forEach(function (linha, i) {
       var r = i + 1, res_i = res.resultados[i];
-      linha.forEach(function (v, c) { var cel = celulaOriginal(v); cel.s = { alignment: { vertical: 'center' } }; ws[enc({ r: r, c: c })] = cel; });
+      var l2 = res_i && res_i.leg2 ? corLeg2[res_i.leg2.nome] : null;
+      linha.forEach(function (v, c) {
+        var cel = celulaOriginal(v); cel.s = { alignment: { vertical: 'center' } };
+        if (l2 && c < nCli) { cel.s.fill = { patternType: 'solid', fgColor: { rgb: l2.cor } }; cel.s.font = { color: { rgb: l2.letra } }; cel.s.border = BORDAS; }
+        ws[enc({ r: r, c: c })] = cel;
+      });
       if (!res_i) { linhasAltura[r] = { hidden: true }; return; }
       var vals = valoresNovos(res_i), cor = CL[res_i.classe].cor, nl = 2;
-      vals.forEach(function (v, j) {
-        var esq = j === 0 || j === 1 || j === 8 || j === 10 || j === 12 || j === 13;
-        var cel = typeof v === 'number' ? { t: 'n', v: v, z: '#,##0.00' } : { t: 's', v: v };
-        cel.s = { fill: { patternType: 'solid', fgColor: { rgb: cor } }, border: BORDAS, font: { bold: j === 0 },
-          alignment: { horizontal: esq ? 'left' : 'center', vertical: 'center', wrapText: true } };
+      if (res_i.leg2) vals.leg2 = res_i.leg2.texto;
+      cols.forEach(function (cdef, j) {
+        var v = vals[cdef[3]];
+        var cel = typeof v === 'number' ? { t: 'n', v: v, z: '#,##0.00' } : { t: 's', v: v == null ? '' : v };
+        var fundo = cdef[1] === 'L' ? 'FCE4D6' : cdef[1] === 'G' ? (cdef[3] === 'xGerar' && v === 'Sim' ? 'C6ACD9' : 'EDE3F5') : cor;
+        cel.s = { fill: { patternType: 'solid', fgColor: { rgb: fundo } }, border: BORDAS, font: { bold: j === 0 || (cdef[3] === 'xGerar' && v === 'Sim') },
+          alignment: { horizontal: cdef[4] ? 'left' : 'center', vertical: 'center', wrapText: true } };
         ws[enc({ r: r, c: nOrig + j })] = cel;
         if (typeof v === 'string') nl = Math.max(nl, v.split('\n').length);
       });
@@ -377,17 +530,17 @@
     });
     ws['!cols'] = largOrig.concat(cols.map(function (c) { return { wch: c[2] }; }));
     ws['!freeze'] = { xSplit: (plan.idx.inst >= 0 ? plan.idx.inst : Math.min(3, nOrig - 1)) + 1, ySplit: 1 };
-    X.utils.book_append_sheet(wb, ws, 'Faturas não geradas');
+    X.utils.book_append_sheet(wb, ws, abaDados);
     wb.Workbook = { Views: [{ activeTab: 2 }] };
     return X.write(wb, { type: 'array', bookType: 'xlsx', compression: true, themeXLSX: TEMA_LEGENDA2 });
   }
 
-  function nomeArquivo(mes) { return 'Auditoria XML - Contratos Pendentes ' + rotCurto(mes).replace('/', ' ') + '.xlsx'; }
+  function nomeArquivo(mes, tipo) { return 'Auditoria XML - ' + (tipo === 'faturas' ? 'Faturas Pendentes ' : 'Contratos Pendentes ') + rotCurto(mes).replace('/', ' ') + '.xlsx'; }
 
   var api = {
     proximoMes: proximoMes, usoDe: usoDe, rotCurto: rotCurto, rotLongo: rotLongo, mesDoTexto: mesDoTexto, digitos: digitos,
     tipoXml: tipoXml, lerRelatorioGD: lerRelatorioGD, lerFaturas: lerFaturas, interpretarPlanilha: interpretarPlanilha, eSemFatura: eSemFatura,
-    auditar: auditar, gerarExcel: gerarExcel, legenda2: LEGENDA2, nomeArquivo: nomeArquivo, textosClasses: textosClasses, CORES: CL, nomeGerador: nomeGerador
+    auditar: auditar, gerarExcel: gerarExcel, lerGateway: lerGateway, classificarLegenda2: classificarLegenda2, legenda2: LEGENDA2, nomeArquivo: nomeArquivo, textosClasses: textosClasses, CORES: CL, nomeGerador: nomeGerador
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.AuditoriaXML = api;
 })(this);

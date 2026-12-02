@@ -12,7 +12,12 @@
   var AX = window.AuditoriaXML, APP = function () { return window.FaturasApp; };
   var IDX = 'dados/auditoria-xml/indice.json', PASTA = 'dados/auditoria-xml/', GERADORES = 'dados/auditoria-xml/geradores.json';
   var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-  var est = { plan: null, planNome: '', planLink: '', arquivos: null, pastaNome: '', gerando: false, ultimo: null, lista: null, montado: false, modo: 'link' };
+  var est = { tipo: 'contratos', plan: null, planNome: '', planLink: '', arquivos: null, pastaNome: '', gerando: false, ultimo: null, lista: null, montado: false,
+    reg: null, gw: null, gwNome: '', gwExtra: null, gwExtraNome: '' };
+  var TIPOS = {
+    contratos: { aba: 'contratos', titulo: 'Contratos sem Faturas', planilha: 'Contratos sem Faturas', meses: 2 },
+    faturas: { aba: 'faturas', titulo: 'Faturas Pendentes', planilha: 'Faturas Pendentes', meses: 1 }
+  };
 
   var $ = function (s, el) { return (el || document).querySelector(s); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -38,17 +43,17 @@
       '</ol>' +
       '<p class="ax-sub-tit">Parte 2 – Auditoria</p>' +
       '<ol class="ax-simples">' +
-        '<li><b>Coloque a planilha de Contratos Pendentes do mês</b> (link do Google ou arquivo do Excel).</li>' +
-        '<li><b>Confira o nome e o mês</b> que aparecem. Se a planilha não tiver nome, escreva um (ex.: Contratos Pendentes OUT 2026).</li>' +
-        '<li><b>Escolha a pasta do mês</b> (ou use a que você montou na Parte 1).</li>' +
+        '<li>Antes, gere a planilha do mês na aba <b>Contratos sem Faturas</b> ou <b>Faturas Pendentes</b>.</li>' +
+        '<li>Aqui, escolha em cima a auditoria (<b>Contratos sem Faturas</b> ou <b>Faturas Pendentes</b>) e <b>escolha a planilha gerada</b> na lista. A planilha do gateway que foi enviada junto já é usada para a Legenda 2; se tiver uma exportação mais nova do gateway, coloque no campo opcional.</li>' +
+        '<li><b>Escolha a pasta do mês</b> (ou use a que você montou na Parte 1) e confira a data em que os XMLs foram baixados.</li>' +
         '<li><b>Clique em Gerar auditoria.</b></li>' +
       '</ol>' +
-      '<p class="ax-simples-fim">Pronto: a plataforma confere se cada cliente sem fatura recebeu energia no mês e no mês seguinte, pinta cada um com uma cor ' +
-        q('verde') + q('azul') + q('amarelo') + q('vermelho') + 'e gera um <b>Excel</b> para baixar (também dá para criar no Google). Ele fica salvo em <b>Auditorias salvas</b>, lá embaixo.</p>' +
+      '<p class="ax-simples-fim">Pronto: a plataforma confere nos XMLs se cada cliente recebeu energia (Contratos sem Faturas: o mês e o seguinte; Faturas Pendentes: só o mês), pinta a Legenda 1 nas colunas novas e a Legenda 2 nas colunas do cliente, e gera um <b>Excel</b> com a nota da data dos XMLs. Ele fica salvo em <b>Auditorias salvas</b>, lá embaixo.</p>' +
       '<details class="ax-completa"><summary>Ver explicação completa</summary>' +
 
       '<h4>Para que serve</h4>' +
-      '<p>Os contratos que aparecem como <b>"Contrato sem faturas"</b> na planilha de Contratos Pendentes do mês podem ter recebido injeção de energia mesmo sem fatura gerada na plataforma. ' +
+      '<p>São duas auditorias. <b>Contratos sem Faturas:</b> os contratos que não tiveram fatura gerada podem ter recebido injeção de energia mesmo assim; a regra da empresa é <b>se teve injeção no mês de referência, tem que ter no mês seguinte</b>. <b>Faturas Pendentes:</b> para cada fatura que não foi gerada no mês, a auditoria mostra se teve injeção no mês e o que fazer: gerar a fatura manualmente (com o valor do mês passado) e/ou abrir ouvidoria na CEMIG. ' +
+      'Esta aba procura cada cliente nos arquivos XML que baixamos da CEMIG e mostra se ele recebeu energia, de qual gerador, em qual arquivo e quanto (kWh). A auditoria aponta quem são; a investigação do motivo vem depois.</p>' +
       'Esta aba procura cada um desses clientes nos arquivos XML que baixamos da CEMIG e mostra se ele recebeu energia, de qual gerador, em qual arquivo e quanto (kWh). ' +
       'A regra da empresa é: <b>se teve injeção no mês de referência, tem que ter no mês seguinte</b>; se não teve, precisamos descobrir por quê. A auditoria aponta quem são; a investigação do motivo vem depois.</p>' +
 
@@ -61,7 +66,7 @@
       '</ul>' +
       '<h4>O que você precisa ter antes (Parte 2)</h4>' +
       '<ol>' +
-        '<li><b>A planilha de Contratos Pendentes do mês</b> (ex.: "5 - Auditoria - Contratos Pendentes Faturamento OUT 2026"): pelo link do Google Planilhas ou pelo arquivo do Excel. Ela precisa ter a coluna <b>Instalação</b> e, de preferência, a coluna <b>Mês de referência</b> (é nela que fica escrito "Contrato sem faturas").</li>' +
+        '<li><b>A planilha gerada do mês</b>, na aba <b>Contratos sem Faturas</b> ou <b>Faturas Pendentes</b> da plataforma. Ela já guarda a planilha do gateway de pagamento enviada junto, usada na Legenda 2. Também dá para escolher um arquivo do Excel com a coluna <b>Instalação</b>.</li>' +
         '<li><b>A pasta com os XMLs do mês, no seu computador</b>, organizada assim:' +
           '<pre class="ax-pre">Auditoria XML - OUT 2026\n├── 3000367960 - EMPREENDIMENTOS MAIA MARQUES LTDA   ← uma pasta para cada GERADOR (instalação - nome)\n│   └── 5025572026                                  ← pasta com o número do relatório\n│       ├── 5025572026.zip                          ← XML GRANDE (Relatório GD, fica dentro do zip)\n│       ├── 5025572026_20261031.xml                 ← XMLs PEQUENOS (faturas emitidas em cada dia)\n│       ├── 5025572026_20261103.xml\n│       └── …\n├── 3002032319 - Patricia das Dores Lopes\n│   └── …\n└── …</pre>' +
           'Não precisa descompactar o zip: a plataforma lê o Relatório GD direto de dentro dele.</li>' +
@@ -70,7 +75,7 @@
 
       '<h4>Passo a passo</h4>' +
       '<ol>' +
-        '<li><b>Planilha:</b> escolha "Link do Google Planilhas" (cole o link e clique em <b>Ler planilha</b>; se der erro de acesso, conecte o Google no portal) ou "Arquivo do Excel" (escolha o arquivo). ' +
+        '<li><b>Planilha:</b> escolha em cima qual auditoria (Contratos sem Faturas ou Faturas Pendentes) e, no passo 1, a planilha gerada na lista (a mais recente fica em cima). Se tiver uma exportação mais nova do gateway, coloque no campo opcional: ela passa a valer para a Legenda 2.</li>' +
           'A plataforma mostra quantas linhas leu e quantas têm "Contrato sem faturas" – são essas que serão auditadas. Se quiser auditar todas as linhas, desmarque a opção.</li>' +
         '<li><b>Nome da planilha e mês de referência:</b> o nome vem preenchido com o nome da planilha, e a plataforma lê dele o mês (ex.: "OUT 2026" → outubro/2026). ' +
           '<b>Se a planilha não tiver nome</b> ou estiver com um nome diferente, escreva o nome certo no campo (ex.: "Contratos Pendentes OUT 2026"). ' +
@@ -91,7 +96,7 @@
         '<li><b>XMLs pequenos</b> (faturas do dia): mostram se saiu fatura para o cliente, com a energia compensada (kWh e R$), valor, vencimento e nota fiscal.</li>' +
       '</ul>' +
 
-      '<h4>Classificação (cor das colunas novas)</h4>' +
+      '<h4>Contratos sem Faturas – Classificação (cor das colunas novas)</h4>' +
       '<ul class="ax-leg-ajuda">' +
         '<li>' + q('verde') + '<b>1 – Teve injeção no mês de referência e no seguinte.</b></li>' +
         '<li>' + q('azul') + '<b>2 – Não teve no mês de referência, teve no seguinte</b> (começou a receber depois).</li>' +
@@ -99,8 +104,18 @@
         '<li>' + q('vermelho') + '<b>4 – Não aparece em nenhum mês, em nenhum XML.</b></li>' +
       '</ul>' +
 
+      '<h4>Faturas Pendentes – só o mês</h4>' +
+      '<ul class="ax-leg-ajuda">' +
+        '<li><b>Legenda 1 (XML):</b> ' + q('verde') + 'teve injeção no mês · ' + q('amarelo') + 'não teve no mês, mas aparece no rateio em outros meses (a Justificativa diz o caso) · ' + q('vermelho') + 'não aparece em nenhum XML.</li>' +
+        '<li><b>Legenda 2 (o que fazer), nas colunas do cliente:</b> <b>verde</b> = tem saldo de geração na última fatura do sistema → gerar a fatura manual com o valor do mês passado e depois abrir ouvidoria por não terem enviado a fatura; ' +
+          '<b>azul</b> = sem saldo, mas o XML mostra injeção no mês → gerar a fatura manual com base na do mês passado e depois abrir ouvidoria pedindo a fatura; <b>vermelho</b> = sem saldo e sem injeção → abrir ouvidoria contestando o saldo.</li>' +
+        '<li><b>Colunas roxas – valores do XML para gerar a fatura:</b> filtre <b>"Gerar com os valores do XML?" = Sim</b> para ver quem não tem saldo no sistema mas tem injeção ou saldo no XML. Ao lado ficam, separados, o consumo, a injeção recebida, a energia compensada e os saldos do mês (XML grande) e o consumo e o valor da fatura da CEMIG do mês (XML pequeno).</li>' +
+      '</ul>' +
+      '<h4>Contratos sem Faturas – Legenda 2</h4>' +
+      '<p>Pintada nas colunas do cliente com a planilha do gateway: verde (fatura nos dois meses), amarelo/azul (fatura em um só mês; forte com saldo, fraco sem), roxo/lilás (boleto do mês cancelado e sem fatura no seguinte), laranja (injeção menor que o consumo ou zerada) e vermelho (sem fatura nos dois meses). Toda planilha gerada traz a nota com a data em que os XMLs foram baixados.</p>' +
+
       '<h4>O que é gerado</h4>' +
-      '<p>Um Excel chamado <b>"Auditoria XML - Contratos Pendentes MÊS ANO.xlsx"</b>, com 3 abas:</p>' +
+      '<p>Um Excel chamado <b>"Auditoria XML - Contratos Pendentes MÊS ANO.xlsx"</b> ou <b>"Auditoria XML - Faturas Pendentes MÊS ANO.xlsx"</b>, com 3 abas:</p>' +
       '<ul>' +
         '<li><b>Resumo XML</b> – quantas linhas foram auditadas, quantas ficaram em cada cor, os casos do amarelo, em quais geradores os clientes foram encontrados e quantos registros foram lidos de cada pasta.</li>' +
         '<li><b>Legenda</b> – o significado de cada cor, os casos do amarelo e como ler as colunas. Traz também a <b>Legenda 2 – Fatura no sistema da empresa</b> (verde; amarelo e azul para fatura em um só mês e roxo/lilás para boleto cancelado – tom forte com saldo, tom fraco sem saldo; laranja para injeção zerada ou baixa; vermelho para sem fatura em ambos os meses).</li>' +
@@ -120,7 +135,7 @@
       '<ul>' +
         '<li><b>"Escolher pasta" não abre a pasta:</b> use o Chrome ou o Edge.</li>' +
         '<li><b>"Não encontrei uma aba com a coluna Instalação":</b> a planilha precisa ter uma coluna chamada Instalação.</li>' +
-        '<li><b>Erro ao ler pelo link:</b> conecte o Google no portal ou envie o arquivo do Excel.</li>' +
+        '<li><b>A planilha gerada não aparece na lista:</b> gere primeiro na aba Contratos sem Faturas ou Faturas Pendentes, ou escolha o arquivo do Excel.</li>' +
         '<li><b>"Não encontrei nenhum XML grande":</b> a pasta escolhida não tem os zips dos geradores. Confira se escolheu a pasta do mês certa.</li>' +
         '<li><b>Mês errado:</b> corrija o mês de referência no passo 2 antes de gerar.</li>' +
       '</ul>' +
@@ -130,17 +145,20 @@
   /* ---------------- montagem ---------------- */
   function montar() {
     var el = $('[data-painel="auditoria-xml"]');
-    el.innerHTML = AJUDA + PARTE1 +
+    el.innerHTML = '<div class="segmentado ax-tipos" id="ax-tipo"><button type="button" data-t="contratos" class="ativo">Auditoria XML – Contratos sem Faturas</button>' +
+        '<button type="button" data-t="faturas">Auditoria XML – Faturas Pendentes</button></div>' +
+      AJUDA + PARTE1 +
       '<div class="card" style="margin-top:14px">' +
-        '<div class="card-titulo"><span class="selo">2</span><h2>Parte 2 – Auditoria XML</h2></div>' +
+        '<div class="card-titulo"><span class="selo">2</span><h2 id="ax-p2-tit">Parte 2 – Auditoria XML</h2></div>' +
         '<p class="ajuda">Siga os 4 passos. Use o <b>Chrome</b> ou o <b>Edge</b>.</p>' +
         '<div class="ax-passos">' +
-          '<div class="ax-passo"><div class="ax-num">1</div><div class="ax-corpo"><b>Planilha de Contratos Pendentes do mês</b>' +
-            '<div class="segmentado" id="ax-modo" style="margin:6px 0"><button type="button" data-m="link" class="ativo">Link do Google Planilhas</button><button type="button" data-m="arquivo">Arquivo do Excel</button></div>' +
-            '<div class="filtros" id="ax-linha-link"><input type="url" id="ax-link" class="campo campo-link" placeholder="Link da planilha (Google Planilhas)"><button class="btn" type="button" id="ax-ler-link">Ler planilha</button></div>' +
-            '<div class="filtros" id="ax-linha-arq" hidden><input type="file" id="ax-arquivo" accept=".xlsx,.xls"></div>' +
-            '<label class="ax-check"><input type="checkbox" id="ax-so-sem" checked> Auditar só as linhas <b>"Contrato sem faturas"</b> (coluna Mês de referência)</label>' +
-            '<div id="ax-plan-info" class="dica"></div></div></div>' +
+          '<div class="ax-passo"><div class="ax-num">1</div><div class="ax-corpo"><b id="ax-plan-tit">Planilha gerada</b>' +
+            '<div class="filtros" style="margin-top:6px"><select id="ax-reg" class="campo"></select></div>' +
+            '<div class="filtros"><span class="dica" style="margin:0">ou um arquivo do Excel:</span><input type="file" id="ax-arquivo" accept=".xlsx,.xls"></div>' +
+            '<label class="ax-check" id="ax-so-sem-l" hidden><input type="checkbox" id="ax-so-sem" checked> Auditar só as linhas <b>"Contrato sem faturas"</b> (coluna Mês de referência)</label>' +
+            '<div id="ax-plan-info" class="dica"></div>' +
+            '<div style="margin-top:8px"><b>Planilha do gateway mais nova</b> <span class="dica" style="margin:0">(opcional – se não colocar, vale a que foi enviada junto com a planilha gerada)</span>' +
+              '<div class="filtros" style="margin-top:4px"><input type="file" id="ax-gw" accept=".xlsx,.xls"></div><div id="ax-gw-info" class="dica"></div></div></div></div>' +
           '<div class="ax-passo"><div class="ax-num">2</div><div class="ax-corpo"><b>Nome da planilha e mês de referência</b>' +
             '<div class="filtros"><input type="text" id="ax-nome" class="campo campo-link" placeholder="Nome da planilha (ex.: Contratos Pendentes OUT 2026)">' +
             '<label class="ax-check" style="margin:0">Mês de referência <input type="month" id="ax-mes" class="campo" style="width:auto"></label></div>' +
@@ -148,6 +166,8 @@
           '<div class="ax-passo"><div class="ax-num">3</div><div class="ax-corpo"><b>Pasta dos XMLs do mês</b> <span class="dica" style="margin:0">(ex.: "Auditoria XML - OUT 2026", com uma pasta para cada gerador)</span>' +
             '<div class="filtros" style="margin-top:6px"><button class="btn" type="button" id="ax-pasta">📁 Escolher pasta</button><span class="dica" id="ax-pasta-nome" style="margin:0"></span></div>' +
             '<input type="file" id="ax-pasta-input" webkitdirectory directory multiple hidden>' +
+            '<div class="filtros" style="margin-top:6px"><label class="ax-check" style="margin:0">XMLs baixados em <input type="date" id="ax-data-xml" class="campo" style="width:auto"></label>' +
+              '<span class="dica" style="margin:0">vai na nota da planilha (faturas emitidas depois dessa data podem não aparecer)</span></div>' +
             '<div id="ax-pasta-info"></div></div></div>' +
           '<div class="ax-passo"><div class="ax-num">4</div><div class="ax-corpo">' +
             '<div class="filtros"><button class="btn btn-primario" type="button" id="ax-gerar" disabled>Gerar auditoria</button><span class="dica" id="ax-progresso" style="margin:0"></span></div></div></div>' +
@@ -155,46 +175,108 @@
       '</div>' +
       '<div id="ax-resultado"></div>' +
       '<div class="card" style="margin-top:14px"><div class="card-titulo"><span class="selo">≡</span><h3>Auditorias salvas</h3></div>' +
-        '<p class="ajuda">Cada auditoria gerada fica guardada aqui, por mês de referência, para baixar de novo ou abrir no Google.</p>' +
+        '<p class="ajuda" id="ax-lista-ajuda">Cada auditoria gerada fica guardada aqui, por mês de referência, para baixar de novo ou abrir no Google.</p>' +
         '<div id="ax-lista"><p class="vazio">Carregando…</p></div></div>';
 
     $('#ax-mes').value = mesPadrao(); atualizarDicaMes();
     $('#ax-mes').addEventListener('change', function () { est.mesManual = true; atualizarDicaMes(); renderResultadoVazio(); });
     $('#ax-nome').addEventListener('input', function () { est.planNome = this.value.trim(); var m = AX.mesDoTexto(this.value); if (m) { $('#ax-mes').value = m; est.mesManual = false; } atualizarDicaMes(); podeGerar(); });
-    Array.prototype.forEach.call(document.querySelectorAll('#ax-modo button'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('#ax-tipo button'), function (b) {
       b.addEventListener('click', function () {
-        est.modo = b.dataset.m;
-        Array.prototype.forEach.call(document.querySelectorAll('#ax-modo button'), function (x) { x.classList.toggle('ativo', x === b); });
-        $('#ax-linha-link').hidden = est.modo !== 'link'; $('#ax-linha-arq').hidden = est.modo !== 'arquivo';
+        Array.prototype.forEach.call(document.querySelectorAll('#ax-tipo button'), function (x) { x.classList.toggle('ativo', x === b); });
+        trocarTipo(b.dataset.t);
       });
     });
-    $('#ax-ler-link').addEventListener('click', lerLink);
+    $('#ax-reg').addEventListener('change', function () { if (this.value) usarRegistro(this.value); });
     $('#ax-arquivo').addEventListener('change', lerArquivo);
+    $('#ax-gw').addEventListener('change', lerGatewayExtra);
+    $('#ax-data-xml').addEventListener('change', podeGerar);
     $('#ax-so-sem').addEventListener('change', mostrarPlanInfo);
     $('#ax-pasta').addEventListener('click', escolherPasta);
     $('#ax-pasta-input').addEventListener('change', function () { usarListaInput(this.files); });
     $('#ax-gerar').addEventListener('click', gerar);
     iniciarParte1();
     est.montado = true;
+    trocarTipo('contratos');
+  }
+
+  /* ---------------- tipo de auditoria (Contratos sem Faturas / Faturas Pendentes) ---------------- */
+  function trocarTipo(t) {
+    est.tipo = t; est.plan = null; est.reg = null; est.gw = null; est.gwNome = ''; est.ultimo = null;
+    var T = TIPOS[t];
+    $('#ax-p2-tit').textContent = 'Parte 2 – Auditoria XML – ' + T.titulo;
+    $('#ax-plan-tit').textContent = 'Planilha gerada em ' + T.titulo;
+    $('#ax-plan-info').textContent = ''; $('#ax-so-sem-l').hidden = true; $('#ax-arquivo').value = '';
+    $('#ax-resultado').innerHTML = ''; $('#ax-nome').value = '';
+    atualizarDicaMes(); preencherRegistros(); renderLista(); podeGerar(); mostrarGw();
+  }
+  function preencherRegistros() {
+    var sel = $('#ax-reg'), app = APP();
+    sel.innerHTML = '<option value="">Carregando as planilhas geradas…</option>';
+    (app && app.carregarRegistros ? app.carregarRegistros() : Promise.resolve([])).then(function (regs) {
+      var lista = (regs || []).filter(function (r) { return r.aba === TIPOS[est.tipo].aba; })
+        .sort(function (a, b) { return String(b.criadoEm).localeCompare(String(a.criadoEm)); });
+      sel.innerHTML = '<option value="">' + (lista.length ? 'Escolha a planilha gerada (' + lista.length + ')' : 'Nenhuma planilha gerada em ' + TIPOS[est.tipo].titulo + ' ainda') + '</option>' +
+        lista.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.nomeGerado) + (r.semana ? '' : '') + ' · ' + esc(dataHora(r.criadoEm)) + ' · ' + esc(r.usuario || '') + '</option>'; }).join('');
+      est.regs = lista;
+    }).catch(function (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
+  }
+  function lerLivro(bytes) { var wb = window.XLSX.read(bytes, { type: 'array', cellDates: true }), abas = {}; wb.SheetNames.forEach(function (nm) { abas[nm] = window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); }); return { nomes: wb.SheetNames, abas: abas }; }
+  function gatewayDoLivro(l) {
+    var melhor = null;
+    l.nomes.forEach(function (nm) { var g = AX.lerGateway(l.abas[nm]); if (g && (!melhor || g.faturas > melhor.faturas)) melhor = g; });
+    return melhor;
+  }
+  function usarRegistro(id) {
+    var reg = (est.regs || []).filter(function (r) { return r.id === id; })[0], repo = APP().repo(); if (!reg) return;
+    $('#ax-plan-info').textContent = 'Lendo a planilha gerada e a planilha do gateway…'; $('#ax-arquivo').value = '';
+    Promise.all([repo.lerBytes(reg.caminhoGerado), repo.lerBytes(reg.caminhoOrigem)]).then(function (b) {
+      if (!b[0]) throw new Error('A planilha gerada não foi encontrada na plataforma.');
+      var g = lerLivro(b[0]);
+      est.reg = reg;
+      est.gw = b[1] ? gatewayDoLivro(lerLivro(b[1])) : null; est.gwNome = reg.nomeOrigem || '';
+      usarPlanilha(escolherAba(g.abas), reg.nomeGerado, '');
+      if (reg.mes) { $('#ax-mes').value = reg.mes; atualizarDicaMes(); }
+      mostrarGw();
+    }).catch(function (e) { $('#ax-plan-info').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+  }
+  function lerGatewayExtra() {
+    var f = this.files[0]; if (!f) { est.gwExtra = null; mostrarGw(); return; }
+    $('#ax-gw-info').textContent = 'Lendo…';
+    f.arrayBuffer().then(function (buf) {
+      var g = gatewayDoLivro(lerLivro(buf));
+      if (!g) throw new Error('Não encontrei as colunas "Instalação" e "Mês Referencia" nessa planilha.');
+      est.gwExtra = g; est.gwExtraNome = f.name; mostrarGw();
+    }).catch(function (e) { est.gwExtra = null; $('#ax-gw-info').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+  }
+  function gatewayUsado() { return est.gwExtra ? { g: est.gwExtra, nome: est.gwExtraNome } : (est.gw ? { g: est.gw, nome: est.gwNome } : null); }
+  function mostrarGw() {
+    var u = gatewayUsado();
+    $('#ax-gw-info').innerHTML = u ? '✔ Legenda 2 com a planilha do gateway <b>' + esc(u.nome) + '</b> (' + n(u.g.faturas) + ' faturas).'
+      : 'Sem planilha do gateway: a Legenda 2 fica só com a explicação, para pintar à mão.';
   }
 
   function atualizarDicaMes() {
     var m = $('#ax-mes').value, nome = ($('#ax-nome') && $('#ax-nome').value) || '', doNome = AX.mesDoTexto(nome);
     if (!m) { $('#ax-mes-dica').textContent = 'Escolha o mês de referência.'; return; }
-    var txt = 'A auditoria vai conferir os períodos de uso ' + AX.usoDe(m) + ' (' + AX.rotCurto(m) + ') e ' + AX.usoDe(AX.proximoMes(m)) + ' (' + AX.rotCurto(AX.proximoMes(m)) + ').';
-    if (!nome) txt += ' Se a planilha não tiver nome, escreva um aqui (ex.: Contratos Pendentes ' + AX.rotCurto(m).replace('/', ' ') + ').';
+    var txt = est.tipo === 'faturas' ? 'A auditoria vai conferir só o período de uso ' + AX.usoDe(m) + ' (' + AX.rotCurto(m) + ').'
+      : 'A auditoria vai conferir os períodos de uso ' + AX.usoDe(m) + ' (' + AX.rotCurto(m) + ') e ' + AX.usoDe(AX.proximoMes(m)) + ' (' + AX.rotCurto(AX.proximoMes(m)) + ').';
+    if (!nome) txt += ' Se a planilha não tiver nome, escreva um aqui (ex.: ' + TIPOS[est.tipo].planilha + ' ' + AX.rotCurto(m).replace('/', ' ') + ').';
     else if (!doNome) txt += ' Não encontrei o mês no nome: confira o mês escolhido ao lado.';
     else if (doNome !== m) txt += ' Atenção: o nome indica ' + AX.rotCurto(doNome) + ', mas o mês escolhido é ' + AX.rotCurto(m) + '.';
     $('#ax-mes-dica').textContent = txt;
   }
-  function podeGerar() { $('#ax-gerar').disabled = !(est.plan && est.arquivos && est.arquivos.length && $('#ax-mes').value && $('#ax-nome').value.trim()) || est.gerando; }
+  function podeGerar() { $('#ax-gerar').disabled = !(est.plan && est.arquivos && est.arquivos.length && $('#ax-mes').value && $('#ax-nome').value.trim() && $('#ax-data-xml').value) || est.gerando; }
 
   /* ---------------- planilha ---------------- */
   function escolherAba(abas) { // { nome: matriz } -> melhor interpretação
     var melhor = null;
     Object.keys(abas).forEach(function (nome) {
       var p = AX.interpretarPlanilha(abas[nome]); if (!p) return;
-      var pontos = p.linhas.length + (p.idx.mesRef >= 0 ? 1e6 : 0);
+      var nn = String(nome).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      // Faturas Pendentes: a aba "Pendentes"; Contratos: a aba dos contratos sem fatura (ou a com "Mês de referência")
+      var pref = est.tipo === 'faturas' ? /^pendentes/.test(nn) : (/sem fatura|^semana|nao geradas/.test(nn) || p.idx.mesRef >= 0);
+      var pontos = p.linhas.length + (pref ? 1e6 : 0);
       if (!melhor || pontos > melhor.pontos) melhor = { nome: nome, plan: p, pontos: pontos };
     });
     return melhor;
@@ -208,31 +290,30 @@
   function usarPlanilha(melhor, nome, link) {
     if (!melhor) { est.plan = null; $('#ax-plan-info').innerHTML = '<span class="erro">Não encontrei uma aba com a coluna <b>Instalação</b> nessa planilha.</span>'; podeGerar(); return; }
     est.plan = prepararPlan(melhor.plan); est.planNome = nome; est.planLink = link || ''; est.planAba = melhor.nome;
+    $('#ax-so-sem-l').hidden = !(est.tipo === 'contratos' && est.plan.idx.mesRef >= 0);
     $('#ax-nome').value = nome || ''; var m = AX.mesDoTexto(nome); if (m) $('#ax-mes').value = m;
     atualizarDicaMes(); mostrarPlanInfo(); podeGerar();
   }
   function mostrarPlanInfo() {
     var p = est.plan; if (!p) return;
+    if (est.tipo === 'faturas' || p.idx.mesRef < 0) {
+      $('#ax-plan-info').innerHTML = '✔ Planilha lida (aba ' + esc(est.planAba) + '): serão auditadas as <b>' + n(p.linhas.length) + '</b> linhas.';
+      return;
+    }
     var sem = p.linhas.filter(function (l) { return AX.eSemFatura(p, l); }).length, so = $('#ax-so-sem').checked;
-    var aviso = p.idx.mesRef < 0 ? ' <span class="erro">A planilha não tem a coluna "Mês de referência": todas as linhas serão auditadas.</span>' : '';
     $('#ax-plan-info').innerHTML = '✔ Planilha lida (aba ' + esc(est.planAba) + '): ' + n(p.linhas.length) + ' linhas, ' +
-      n(sem) + ' com "Contrato sem faturas". Serão auditadas <b>' + n(so && p.idx.mesRef >= 0 ? sem : p.linhas.length) + '</b>.' + aviso;
-  }
-  function lerLink() {
-    var link = $('#ax-link').value.trim(), btn = $('#ax-ler-link'), app = APP();
-    if (!link) { $('#ax-plan-info').innerHTML = '<span class="erro">Cole o link da planilha.</span>'; return; }
-    btn.disabled = true; $('#ax-plan-info').textContent = 'Lendo a planilha…';
-    window.Google.lerPlanilha(link, app.chaveGoogle()).then(function (g) { usarPlanilha(escolherAba(g.abas), g.titulo, g.link); })
-      .catch(function (e) { $('#ax-plan-info').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; })
-      .then(function () { btn.disabled = false; });
+      n(sem) + ' com "Contrato sem faturas". Serão auditadas <b>' + n(so ? sem : p.linhas.length) + '</b>.';
   }
   function lerArquivo() {
     var f = this.files[0]; if (!f) return;
-    $('#ax-plan-info').textContent = 'Lendo o arquivo…';
+    $('#ax-plan-info').textContent = 'Lendo o arquivo…'; $('#ax-reg').value = ''; est.reg = null; est.gw = null; est.gwNome = '';
+    var g0 = null;
     f.arrayBuffer().then(function (buf) {
       var wb = window.XLSX.read(buf, { type: 'array', cellDates: true }), abas = {};
       wb.SheetNames.forEach(function (nm) { abas[nm] = window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); });
       usarPlanilha(escolherAba(abas), f.name.replace(/\.[^.]+$/, ''), '');
+      g0 = gatewayDoLivro({ nomes: wb.SheetNames, abas: abas }); if (g0) { est.gw = g0; est.gwNome = f.name; }
+      mostrarGw();
     }).catch(function (e) { $('#ax-plan-info').innerHTML = '<span class="erro">Não consegui ler o arquivo: ' + esc(e.message) + '</span>'; });
   }
 
@@ -276,6 +357,12 @@
       var k = a.ger + '\\' + a.rel; (grupos[k] = grupos[k] || { ger: a.ger, rel: a.rel, zips: 0, xmls: 0 }); grupos[k][a.zip ? 'zips' : 'xmls']++;
     });
     est.arquivos = lista; est.grupos = grupos;
+    var zips = lista.filter(function (a) { return a.zip; });
+    Promise.all(zips.map(function (a) { return a.obter().then(function (f) { return f.lastModified || 0; }).catch(function () { return 0; }); })).then(function (ts) {
+      var t = Math.max.apply(null, [0].concat(ts)); if (!t) return;
+      var d = new Date(t), p2 = function (x) { return ('0' + x).slice(-2); };
+      $('#ax-data-xml').value = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); podeGerar();
+    });
     var ks = Object.keys(grupos).sort();
     var mes = AX.mesDoTexto(est.pastaNome);
     if (mes && !AX.mesDoTexto($('#ax-nome').value)) { $('#ax-mes').value = mes; atualizarDicaMes(); }
@@ -295,7 +382,7 @@
     est.gerando = true; podeGerar(); $('#ax-resultado').innerHTML = '';
     var insts = {}, ucs = {};
     p.linhas.forEach(function (l) {
-      if (so && !AX.eSemFatura(p, l)) return;
+      if (est.tipo === 'contratos' && p.idx.mesRef >= 0 && so && !AX.eSemFatura(p, l)) return;
       var i = AX.digitos(p.idx.inst >= 0 ? l[p.idx.inst] : ''); if (i) insts[i] = 1;
       else { var u = AX.digitos(p.idx.uc >= 0 ? l[p.idx.uc] : ''); if (u) ucs[u] = 1; }
     });
@@ -332,11 +419,13 @@
       progresso('Cruzando as instalações…');
       return esperar();
     }).then(function () {
-      res = AX.auditar(p, dados, mes, { soSemFatura: so });
+      var gu = gatewayUsado(), dx = $('#ax-data-xml').value.split('-');
+      res = AX.auditar(p, dados, mes, { tipo: est.tipo, soSemFatura: est.tipo === 'contratos' && p.idx.mesRef >= 0 && so,
+        gateway: gu ? gu.g : null, gatewayNome: gu ? gu.nome : '', dataXml: dx.length === 3 ? dx[2] + '/' + dx[1] + '/' + dx[0] : '' });
       progresso('Montando o Excel…');
       return esperar();
     }).then(function () {
-      bytes = new Uint8Array(AX.gerarExcel(res, window.XLSX)); nome = AX.nomeArquivo(mes);
+      bytes = new Uint8Array(AX.gerarExcel(res, window.XLSX)); nome = AX.nomeArquivo(mes, est.tipo);
       est.ultimo = { res: res, bytes: bytes, nome: nome, avisos: avisos };
       renderResultado();
       progresso('Salvando na plataforma…');
@@ -348,11 +437,18 @@
       .then(function () { est.gerando = false; podeGerar(); });
   }
 
-  function chipsMes(c, mes) {
-    var a = AX.rotCurto(mes).slice(0, 3), b = AX.rotCurto(AX.proximoMes(mes)).slice(0, 3);
-    var rot = { verde: 'teve em ' + a + ' e ' + b, azul: 'não teve em ' + a + ', teve em ' + b, amarelo: 'outros meses', vermelho: 'nenhum mês' };
-    return '<div class="ax-chips">' + ['verde', 'azul', 'amarelo', 'vermelho'].map(function (k) {
+  function chipsMes(c, mes, tipo) {
+    var a = AX.rotCurto(mes).slice(0, 3), b = AX.rotCurto(AX.proximoMes(mes)).slice(0, 3), um = tipo === 'faturas';
+    var rot = { verde: um ? 'teve em ' + a : 'teve em ' + a + ' e ' + b, azul: 'não teve em ' + a + ', teve em ' + b, amarelo: 'outros meses', vermelho: 'nenhum mês' };
+    return '<div class="ax-chips">' + (um ? ['verde', 'amarelo', 'vermelho'] : ['verde', 'azul', 'amarelo', 'vermelho']).map(function (k) {
       return '<span class="ax-chip" style="background:' + CORES[k] + '"><b>' + n(c[k]) + '</b> ' + rot[k] + '</span>';
+    }).join('') + '</div>';
+  }
+  function chipsLeg2(c2, mes, tipo) {
+    if (!c2) return '';
+    var L2 = AX.legenda2(AX.rotCurto(mes), tipo === 'faturas' ? null : AX.rotCurto(AX.proximoMes(mes)));
+    return '<div class="ax-chips"><span class="dica" style="margin:0 6px 0 0">Legenda 2:</span>' + L2.filter(function (x) { return c2[x.nome]; }).map(function (x) {
+      return '<span class="ax-chip" style="background:#' + x.cor + ';color:#' + x.letra + '" title="' + esc(x.texto) + '"><b>' + n(c2[x.nome]) + '</b> ' + esc(x.nome) + '</span>';
     }).join('') + '</div>';
   }
   function renderResultadoVazio() { if (!est.gerando) $('#ax-resultado').innerHTML = ''; }
@@ -364,9 +460,9 @@
     $('#ax-resultado').innerHTML =
       '<div class="card" style="margin-top:14px">' +
         '<div class="card-titulo"><span class="selo">✓</span><h3>' + esc(u.nome) + '</h3></div>' +
-        '<p class="ajuda">' + n(r.auditadas) + ' linhas auditadas · mês de referência ' + AX.rotCurto(r.mes) + ' (usos ' + AX.usoDe(r.mes) + ' e ' + AX.usoDe(AX.proximoMes(r.mes)) + ').</p>' +
-        chipsMes(r.contagem, r.mes) +
-        '<ul class="ax-leg">' + ['verde', 'azul', 'amarelo', 'vermelho'].map(function (k) { return '<li><span class="ax-q" style="background:' + CORES[k] + '"></span>' + esc(T[k].titulo) + '</li>'; }).join('') + '</ul>' +
+        '<p class="ajuda">' + n(r.auditadas) + ' linhas auditadas · mês de referência ' + AX.rotCurto(r.mes) + (r.tipo === 'faturas' ? ' (uso ' + AX.usoDe(r.mes) + ')' : ' (usos ' + AX.usoDe(r.mes) + ' e ' + AX.usoDe(AX.proximoMes(r.mes)) + ')') + (r.dataXml ? ' · XMLs baixados em ' + esc(r.dataXml) : '') + '.</p>' +
+        chipsMes(r.contagem, r.mes, r.tipo) + chipsLeg2(r.contagem2, r.mes, r.tipo) +
+        '<ul class="ax-leg">' + r.classes.map(function (k) { return '<li><span class="ax-q" style="background:' + CORES[k] + '"></span>' + esc(T[k].titulo) + '</li>'; }).join('') + '</ul>' +
         (sub ? '<p class="dica" style="margin-top:6px"><b>Casos do amarelo:</b></p><ul class="ax-sub">' + sub + '</ul>' : '') +
         (gers ? '<p class="dica"><b>Geradores onde as instalações foram encontradas:</b> ' + gers + '</p>' : '') +
         (u.avisos.length ? '<details class="dica"><summary>' + u.avisos.length + ' arquivo(s) ignorado(s)</summary><ul>' + u.avisos.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></details>' : '') +
@@ -383,8 +479,9 @@
   function salvar(res, bytes, nome) {
     var app = APP(), repo = app.repo(), agora = new Date(), id = carimbo(agora);
     var caminho = PASTA + res.mes + '/' + id + ' - ' + seguro(nome);
-    var reg = { id: id, mes: res.mes, nome: nome, arquivo: caminho, quando: agora.toISOString(), quem: app.nome(),
-      planilha: { nome: $('#ax-nome').value.trim(), link: est.planLink, aba: est.planAba }, pasta: est.pastaNome,
+    var reg = { id: id, tipo: res.tipo, mes: res.mes, nome: nome, arquivo: caminho, quando: agora.toISOString(), quem: app.nome(),
+      planilha: { nome: $('#ax-nome').value.trim(), link: est.planLink, aba: est.planAba, registro: est.reg ? est.reg.id : '' }, pasta: est.pastaNome,
+      dataXml: res.dataXml, gateway: res.gatewayNome, contagem2: res.contagem2,
       auditadas: res.auditadas, contagem: res.contagem, subAmarelo: res.subAmarelo, porGerador: res.porGerador, pastas: res.pastas };
     return repo.gravarBytes(caminho, bytes, 'Auditoria XML ' + AX.rotCurto(res.mes) + ' (' + app.nome() + ')').then(function () {
       return repo.atualizarJSON(IDX, [], function (lista) { lista.push(reg); return lista; }, 'Auditoria XML: índice (' + app.nome() + ')');
@@ -396,13 +493,14 @@
       .catch(function (e) { $('#ax-lista').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
   }
   function renderLista() {
-    var lista = (est.lista || []).slice().sort(function (a, b) { return b.mes.localeCompare(a.mes) || b.id.localeCompare(a.id); });
-    if (!lista.length) { $('#ax-lista').innerHTML = '<p class="vazio">Nenhuma auditoria salva ainda.</p>'; return; }
+    if (!$('#ax-lista')) return;
+    var lista = (est.lista || []).filter(function (r) { return (r.tipo || 'contratos') === est.tipo; }).sort(function (a, b) { return b.mes.localeCompare(a.mes) || b.id.localeCompare(a.id); });
+    if (!lista.length) { $('#ax-lista').innerHTML = '<p class="vazio">Nenhuma auditoria de ' + TIPOS[est.tipo].titulo + ' salva ainda.</p>'; return; }
     var html = '', mesAtual = '';
     lista.forEach(function (r) {
-      if (r.mes !== mesAtual) { if (mesAtual) html += '</div>'; mesAtual = r.mes; html += '<h4 class="ax-mes-tit">' + esc(AX.rotLongo(r.mes)) + ' <span class="dica" style="margin:0">(usos ' + AX.usoDe(r.mes) + ' e ' + AX.usoDe(AX.proximoMes(r.mes)) + ')</span></h4><div class="ax-itens">'; }
+      if (r.mes !== mesAtual) { if (mesAtual) html += '</div>'; mesAtual = r.mes; html += '<h4 class="ax-mes-tit">' + esc(AX.rotLongo(r.mes)) + ' <span class="dica" style="margin:0">(' + (est.tipo === 'faturas' ? 'uso ' + AX.usoDe(r.mes) : 'usos ' + AX.usoDe(r.mes) + ' e ' + AX.usoDe(AX.proximoMes(r.mes))) + ')</span></h4><div class="ax-itens">'; }
       html += '<div class="ax-item" data-id="' + esc(r.id) + '"><div class="ax-item-txt"><b>' + esc(r.nome) + '</b><br><span class="dica" style="margin:0">' + esc(dataHora(r.quando)) + ' · ' + esc(r.quem || '') +
-        ' · ' + n(r.auditadas) + ' linhas' + (r.planilha && r.planilha.nome ? ' · planilha: ' + esc(r.planilha.nome) : '') + (r.pasta ? ' · pasta: ' + esc(r.pasta) : '') + '</span>' + chipsMes(r.contagem || {}, r.mes) + '</div>' +
+        ' · ' + n(r.auditadas) + ' linhas' + (r.planilha && r.planilha.nome ? ' · planilha: ' + esc(r.planilha.nome) : '') + (r.pasta ? ' · pasta: ' + esc(r.pasta) : '') + (r.dataXml ? ' · XMLs de ' + esc(r.dataXml) : '') + '</span>' + chipsMes(r.contagem || {}, r.mes, r.tipo) + chipsLeg2(r.contagem2, r.mes, r.tipo) + '</div>' +
         '<div class="ax-item-bt"><button class="btn btn-peq" data-acao="baixar">⬇ Baixar</button>' +
         (r.google ? '<a class="btn btn-peq" target="_blank" rel="noopener" href="' + esc(r.google.link) + '">Abrir no Google</a>' : '<button class="btn btn-peq" data-acao="google">Criar no Google</button>') +
         '<button class="btn btn-peq btn-perigo" data-acao="excluir">Excluir</button></div></div>';

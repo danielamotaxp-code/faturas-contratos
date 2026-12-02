@@ -231,3 +231,4 @@ td.quebra { white-space: normal; min-width: 220px; }
 /* Contratos sem Faturas: duas planilhas */
 .envio .fonte { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--borda); border-radius: 10px; }
 .fonte .arquivo { flex: none; }
+.ax-tipos { margin: 0 0 14px; } .ax-tipos button { padding: 10px 16px; }
