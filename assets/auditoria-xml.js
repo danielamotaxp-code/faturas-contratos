@@ -133,14 +133,19 @@
   /** Legenda 2 (fatura no sistema da empresa) – mesmas cores da planilha de Faturas Pendentes. a = mês de referência, b = mês seguinte (ex.: OUT/2026, NOV/2026). */
   function LEGENDA2(a, b) {
     return [
-      { nome: 'Laranja', cor: 'FFC000', letra: '000000', texto: 'Não possui fatura em ' + b + ' · boleto de ' + a + ' cancelado · sem saldo de geração. Poderia vir a receber boleto em duas cooperativas caso surja saldo.' },
-      { nome: 'Amarelo', cor: 'FFFF00', letra: '000000', texto: 'Não possui fatura em ' + b + ' · boleto de ' + a + ' cancelado · possui saldo de geração. Pode vir a receber boleto em duas cooperativas.' },
-      { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Não possui fatura gerada em ' + a + ' nem em ' + b + ' e sem saldo de geração.' },
-      { nome: 'Azul', cor: '0070C0', letra: 'FFFFFF', texto: 'Não possui fatura gerada em ' + a + ' nem em ' + b + ' e possui saldo de geração.' },
-      { nome: 'Verde', cor: '00B050', letra: 'FFFFFF', texto: 'Possui fatura gerada em ' + a + ' e em ' + b + '.' },
-      { nome: 'Roxo', cor: '7030A0', letra: 'FFFFFF', texto: 'Possui fatura gerada em ' + a + ' e/ou ' + b + ', mas sem a injeção de energia correta. O cliente não recebeu desconto (pode ser por não voltar a ser conectado ou erro).' }
+      { nome: 'Verde', cor: '00B050', letra: 'FFFFFF', texto: 'Possui fatura em ' + a + ' e em ' + b + '.' },
+      { nome: 'Rosa', cor: 'FF66CC', letra: '000000', texto: 'Possui fatura só em ' + a + ' (não tem em ' + b + ').' },
+      { nome: 'Roxo', cor: '7030A0', letra: 'FFFFFF', texto: 'Possui fatura só em ' + b + ' (não tem em ' + a + ').' },
+      { nome: 'Laranja', cor: 'FFC000', letra: '000000', texto: 'Possui fatura, mas sem a injeção de energia correta – o cliente não recebeu desconto (não teve injeção ou não voltou a ser conectado).' },
+      { nome: 'Amarelo', cor: 'FFFF00', letra: '000000', texto: 'Sem fatura, com saldo de geração.' },
+      { nome: 'Vermelho', cor: 'FF0000', letra: 'FFFFFF', texto: 'Sem fatura, sem saldo de geração.' },
+      { nome: 'Rosa-claro', cor: 'FFC1E3', letra: '000000', texto: 'Sem fatura em ' + b + ' · boleto de ' + a + ' cancelado · com saldo de geração. Pode receber boleto nas duas cooperativas.' },
+      { nome: 'Lilás-claro', cor: 'D9C2EC', letra: '000000', texto: 'Sem fatura em ' + b + ' · boleto de ' + a + ' cancelado · sem saldo de geração. Poderia receber boleto nas duas cooperativas se surgir saldo.' },
+      { nome: 'Azul', cor: '0070C0', letra: 'FFFFFF', texto: 'Em processo de conexão.' },
+      { nome: 'Cinza', cor: 'A6A6A6', letra: '000000', texto: 'Em processo de desconexão.' }
     ];
   }
+  var ORDEM_LEGENDA2 = 'Se o cliente se encaixar em mais de um caso, vale a primeira cor desta ordem: 1) cinza (desconexão) e azul (conexão); 2) rosa-claro e lilás-claro (boleto cancelado); 3) laranja (sem a injeção correta); 4) verde, rosa e roxo (fatura nos meses); 5) amarelo e vermelho (sem fatura).';
 
   function textosClasses(mes) {
     var a = rotCurto(mes), b = rotCurto(proximoMes(mes)), ua = usoDe(mes), ub = usoDe(proximoMes(mes));
@@ -317,6 +322,7 @@
     L.push([]); cinza[L.length] = 1; L.push(['', 'Legenda 2 – Fatura no sistema da empresa (classificação manual)', '']);
     negrito[L.length] = 1; L.push(['', 'Onde pintar', 'Nas colunas fixas do cliente (ID, Nome do cliente, CPF/CNPJ e Instalação), conferindo no sistema da empresa as faturas de ' + A + ' e de ' + B + '. Quem classifica é a equipe; a plataforma só traz a legenda.']);
     LEGENDA2(A, B).forEach(function (x) { leg2[L.length] = x; L.push(['', x.nome, x.texto]); });
+    negrito[L.length] = 1; L.push(['', 'Mais de um caso', ORDEM_LEGENDA2]);
     var wl = X.utils.aoa_to_sheet(L);
     for (var lr = 2; lr < L.length; lr++) {
       if (!L[lr].length) continue;
