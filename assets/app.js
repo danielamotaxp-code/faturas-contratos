@@ -3,20 +3,20 @@
 
   var A = window.Armazenamento, R = window.Regras, P = window.Planilhas;
   var USUARIOS_PADRAO = [['daniela', 'Daniela'], ['paula', 'Paula'], ['ytala', 'Ytala']];
-  var ARQ_INDICE = 'dados/indice.json', ARQ_HIST = 'dados/historico.json', ARQ_CLIENTES = 'dados/clientes.json';
-  var estado = { chaveGoogle: '', clientIdGoogle: '', modo: { faturas: 'arquivo', contratos: 'arquivo' }, alvo: {}, repo: null, nome: '', cofre: null, registros: [], progresso: null, progAba: 'faturas', progPeriodo: 'semanal' };
+  var ARQ_INDICE = 'dados/indice.json';
+  var estado = { chaveGoogle: '', clientIdGoogle: '', modo: { faturas: 'arquivo', contratos: 'arquivo' }, alvo: {}, repo: null, nome: '', cofre: null, registros: [] };
 
   var TEXTOS = {
     faturas: {
       selo: '1',
       titulo: 'Faturas Pendentes',
-      ajuda: 'Envie o arquivo Excel com <b>as faturas do gateway de pagamento</b> (a exportação do sistema, ex.: <b>fatura_20261202160607.xlsx</b>). Escolha o mês e o ano (ou deixe automático, pelo nome do arquivo); a <b>semana</b> vem da data do envio (ou a que vocês escolherem). Entram só os <b>últimos 3 meses</b>. A plataforma gera uma planilha nova com as semanas do mês: clientes com fatura do mês ficam em <b>azul</b> (todas as linhas) e os que ainda não têm ficam em <b>branco</b>.',
+      ajuda: 'Envie o arquivo Excel com <b>as faturas do gateway de pagamento</b> (a exportação do sistema, ex.: <b>fatura_20261202160607.xlsx</b>). Escolha o mês e o ano (ou deixe automático, pelo nome do arquivo). Entram só os <b>últimos 3 meses</b>. Pode gerar quantas vezes quiser: cada planilha fica salva com a data e a hora em que foi gerada. Na planilha gerada, clientes com fatura do mês ficam em <b>azul</b> (todas as linhas) e os que ainda não têm ficam em <b>branco</b>.',
       rotTotal: 'instalações', rotCom: 'com fatura do mês', rotSem: 'sem fatura (gerar)'
     },
     contratos: {
       selo: '2',
       titulo: 'Contratos sem Faturas',
-      ajuda: 'Envie <b>duas planilhas</b>: a de <b>contratos</b> e a de <b>faturas do gateway de pagamento</b> (a exportação do sistema, ex.: <b>fatura_20261202160607.xlsx</b>). Os dois em arquivo Excel. A plataforma compara as duas pela instalação e gera uma planilha nova só com os clientes que têm contrato com a WattWise e não têm fatura gerada no mês.',
+      ajuda: 'Envie <b>duas planilhas</b>: a de <b>contratos</b> e a de <b>faturas do gateway de pagamento</b> (a exportação do sistema, ex.: <b>fatura_20261202160607.xlsx</b>). Os dois em arquivo Excel. A plataforma compara as duas pela instalação e gera uma planilha nova só com os clientes que têm contrato com a WattWise e não têm fatura gerada no mês. Pode gerar quantas vezes quiser: cada planilha fica salva com a data e a hora em que foi gerada.',
       rotTotal: 'contratos', rotCom: 'com fatura', rotSem: 'sem fatura'
     }
   };
@@ -38,7 +38,9 @@
   function rotuloMes(chave) { var p = String(chave).split('-'); return MESES[Number(p[1]) - 1] + ' de ' + p[0]; }
   function rotuloPeriodo(ch) {
     var m = /^(\d{4})-(\d{2})-S(\d+)$/.exec(ch || '');
-    return m ? MESES[Number(m[2]) - 1].slice(0, 3) + '/' + m[1] + ' · S' + Number(m[3]) : '—';
+    if (m) return MESES[Number(m[2]) - 1].slice(0, 3) + '/' + m[1] + ' · S' + Number(m[3]);
+    var g = /^(\d{4})-(\d{2})-G(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(ch || '');
+    return g ? MESES[Number(g[2]) - 1].slice(0, 3) + '/' + g[1] + ' · gerada em ' + g[5] + '/' + g[4] + ' ' + g[6] + ':' + g[7] : '—';
   }
   function guardar(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } }
   function ler(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
@@ -112,7 +114,7 @@
 
   function sair() {
     if (window.PLAT) return window.PLAT.sair();
-    estado.repo = null; estado.progresso = null; estado.registros = [];
+    estado.repo = null; estado.registros = [];
     guardar('ww_token', null); guardar('ww_nome', null);
     iniciarLogin('');
   }
@@ -166,7 +168,6 @@
     b.addEventListener('click', function () {
       $$('.abas button').forEach(function (x) { x.classList.toggle('ativa', x === b); });
       $$('.painel').forEach(function (p) { p.hidden = p.dataset.painel !== b.dataset.aba; });
-      if (b.dataset.aba === 'progresso' && !estado.progresso) carregarProgresso();
       if (b.dataset.aba === 'auditoria-xml' && window.AuditoriaXMLTela) window.AuditoriaXMLTela.abrir();
     });
   });
@@ -177,8 +178,6 @@
   function montarPainel(aba) {
     var t = TEXTOS[aba];
     var el = $('[data-painel="' + aba + '"]');
-    var opcoes = '<option value="">Automática (pela data: Semana ' + R.semanaDaData(new Date()) + ')</option>' +
-      [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '">Semana ' + n + '</option>'; }).join('');
     el.innerHTML =
       '<div class="card">' +
         '<div class="card-titulo"><span class="selo">' + t.selo + '</span><h2>' + t.titulo + '</h2></div>' +
@@ -188,7 +187,6 @@
           (aba === 'contratos' ? htmlFonte('c', '1. Planilha de contratos') + htmlFonte('f', '2. Planilha de faturas (gateway de pagamento)') :
           '<label class="arquivo"><input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv">' +
             '<span class="arquivo-texto">' + SEM_ARQUIVO + '</span></label>') +
-          '<label class="semana">Semana <select class="campo sel-semana">' + opcoes + '</select></label>' +
           '<label class="semana">Mês <select class="campo sel-mes"><option value="">Automático (pelo nome; se não tiver, o mês atual)</option>' +
             MESES.map(function (m, i) { return '<option value="' + (i + 1) + '">' + m + '</option>'; }).join('') + '</select></label>' +
           '<label class="semana">Ano <select class="campo sel-ano">' + [-1, 0, 1].map(function (d) { var a = new Date().getFullYear() + d; return '<option value="' + a + '"' + (d === 0 ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label>' +
@@ -200,7 +198,7 @@
       '</div>' +
       '<div class="card">' +
         '<div class="lista-topo">' +
-          '<div class="card-titulo"><span class="selo">i</span><h3>Planilhas enviadas e geradas por mês e semana</h3></div>' +
+          '<div class="card-titulo"><span class="selo">i</span><h3>Planilhas geradas por mês</h3></div>' +
           '<div><button class="btn btn-peq" data-acao="atualizar">Atualizar lista</button> <span class="atualizado"></span></div>' +
         '</div>' +
         '<div class="lista"><p class="vazio">Carregando…</p></div>' +
@@ -223,9 +221,9 @@
       }
       var btn = $('button[type="submit"]', e.target);
       btn.disabled = true;
-      var semana = $('.sel-semana', e.target).value, mesSel = $('.sel-mes', e.target).value, anoSel = $('.sel-ano', e.target).value;
+      var mesSel = $('.sel-mes', e.target).value, anoSel = $('.sel-ano', e.target).value;
       var escolha = mesSel ? { mes: Number(mesSel), ano: Number(anoSel) } : null;
-      enviarArquivo(aba, input.files[0], semana, escolha).then(function (ok) {
+      enviarArquivo(aba, input.files[0], escolha).then(function (ok) {
         if (ok) {
           e.target.reset(); $('.sel-ano', e.target).value = String(new Date().getFullYear()); rotulo.textContent = SEM_ARQUIVO; caixa.classList.remove('escolhido');
           estado.alvo[aba] = null; $('.alvo', el).hidden = true;
@@ -258,9 +256,9 @@
       });
       if (falta.length) { mostrarStatus('contratos', 'falha', 'Falta ' + falta.join(' e ') + '.'); return; }
       var btn = $('button[type="submit"]', e.target); btn.disabled = true;
-      var semana = $('.sel-semana', e.target).value, mesSel = $('.sel-mes', e.target).value, anoSel = $('.sel-ano', e.target).value;
+      var mesSel = $('.sel-mes', e.target).value, anoSel = $('.sel-ano', e.target).value;
       var escolha = mesSel ? { mes: Number(mesSel), ano: Number(anoSel) } : null;
-      enviarContratosDuplo(fc, ff, semana, escolha).then(function (ok) {
+      enviarContratosDuplo(fc, ff, escolha).then(function (ok) {
         if (ok) {
           e.target.reset(); $('.sel-ano', e.target).value = String(new Date().getFullYear());
           $$('.fonte', el).forEach(function (f) { $('.arquivo-texto', f).textContent = SEM_ARQUIVO; $('.arquivo', f).classList.remove('escolhido'); });
@@ -277,41 +275,35 @@
     return arq.arrayBuffer().then(function (buf) { return { wb: P.lerArquivo(arq.name, buf), nome: arq.name }; });
   }
 
-  /** Escolhe a aba certa de cada planilha e monta um livro com "Contratos - Semana N" e "Faturas - Semana N". */
-  function juntarContratosFaturas(c, f, semana) {
-    function escolher(wb, re, tipo) {
+  /** Escolhe a aba certa de cada planilha e monta um livro com as abas "Contratos" e "Faturas". */
+  function juntarContratosFaturas(c, f) {
+    function escolher(wb, re) {
       var nomes = wb.SheetNames.filter(function (n) { return !/sem\s*fatura/.test(R.normalizar(n)); });
       var doTipo = nomes.filter(function (n) { return re.test(R.normalizar(n)); });
-      if (doTipo.length > 1) { var s = doTipo.filter(function (n) { return R.normalizar(n).indexOf('semana ' + semana) >= 0; })[0]; if (s) return s; }
       return doTipo[doTipo.length - 1] || nomes[0];
     }
     var abaC = escolher(c.wb, /contrat/), abaF = escolher(f.wb, /fatur|gateway|pagamento/);
     var wb = window.XLSX.utils.book_new();
-    window.XLSX.utils.book_append_sheet(wb, c.wb.Sheets[abaC], 'Contratos - Semana ' + semana);
-    window.XLSX.utils.book_append_sheet(wb, f.wb.Sheets[abaF], 'Faturas - Semana ' + semana);
+    window.XLSX.utils.book_append_sheet(wb, c.wb.Sheets[abaC], 'Contratos');
+    window.XLSX.utils.book_append_sheet(wb, f.wb.Sheets[abaF], 'Faturas');
     return { wb: wb, abaC: abaC, abaF: abaF };
   }
 
-  function enviarContratosDuplo(fc, ff, semana, escolha) {
-    var aba = 'contratos', passo = passoDe(aba), sem = semanaDoEnvio(semana), c, f, nomeMes, junto, resultado;
+  function enviarContratosDuplo(fc, ff, escolha) {
+    var aba = 'contratos', passo = passoDe(aba), c, f, nomeMes, junto, resultado, quando = P.quandoDe(new Date());
     passo('Lendo a planilha de contratos…');
     return concluir(aba, lerFonte(fc).then(function (x) {
       c = x; passo('Lendo a planilha de faturas do gateway…');
       return lerFonte(ff);
     }).then(function (x) {
       f = x; nomeMes = nomeComMes(c.nome, escolha);
-      passo('Juntando as semanas anteriores do mês…');
-      return carregarAnteriores(aba, R.mesDoNome(nomeMes), sem);
-    }).then(function (anteriores) {
-      passo('Comparando contratos e faturas (Semana ' + sem + ')…');
+      passo('Comparando contratos e faturas…');
       return esperarTela().then(function () {
-        junto = juntarContratosFaturas(c, f, sem);
-        resultado = P.processarLivro(aba, nomeMes, junto.wb, sem, anteriores);
-        resultado.origemWb = function () { return junto.wb; };
+        junto = juntarContratosFaturas(c, f);
+        resultado = P.processarLivro(aba, nomeMes, junto.wb, quando);
         resultado.abaOrigem = c.nome + ' (' + junto.abaC + ') + ' + f.nome + ' (' + junto.abaF + ')';
-        conferirAlvo(aba, resultado);
         resultado.original = P.gravar(junto.wb);
-        var nomeEnviada = 'Contratos e Faturas – ' + resultado.mes.rotulo + ' – Semana ' + sem + '.xlsx';
+        var nomeEnviada = 'Contratos e Faturas – ' + resultado.mes.rotulo + ' – enviada em ' + quando.nome + '.xlsx';
         passo('Salvando a cópia das duas planilhas e a planilha gerada…');
         return salvarProcessamento(aba, nomeEnviada, resultado, passo, '').then(function (reg) { return [reg, resultado]; });
       });
@@ -330,212 +322,41 @@
     return function (txt) { mostrarStatus(aba, 'processando', '<span class="spinner"></span>' + esc(txt)); };
   }
 
-  function conferirAlvo(aba, resultado) {
-    var alvo = estado.alvo[aba];
-    if (alvo && alvo.mes && resultado.mes.chave !== alvo.mes) {
-      throw new Error('Essa planilha é de ' + resultado.mes.rotulo + ', mas você escolheu inserir em ' + R.rotuloMes(alvo.mes) + '. Confira o nome da planilha.');
-    }
-  }
-
   /** Nome usado para saber o mês: o mês/ano escolhidos vêm na frente; sem escolha e sem mês no nome, vale o mês atual. */
   function nomeComMes(nome, escolha) {
     if (escolha && escolha.mes) return R.MESES_NOME[escolha.mes - 1] + ' ' + escolha.ano + ' – ' + nome;
     if (R.mesDoNome(nome)) return nome;
     var h = new Date(); return R.MESES_NOME[h.getMonth()] + ' ' + h.getFullYear() + ' – ' + nome;
   }
-  /** Semana do envio: a escolhida, ou a calculada pela data de hoje (dias 1–7 = 1, 8–14 = 2, 15–21 = 3, 22+ = 4). */
-  function semanaDoEnvio(escolhida) { return Number(escolhida) || R.semanaDaData(new Date()); }
-
-  /** Baixa as planilhas geradas das semanas anteriores do mesmo mês, para entrarem na planilha nova. */
-  function carregarAnteriores(aba, mes, semana) {
-    if (!mes) return Promise.resolve([]);
-    var porSemana = {};
-    estado.registros.filter(function (r) { return r.aba === aba && r.mes === mes.chave && Number(r.semana) < semana; })
-      .forEach(function (r) {
-        var atual = porSemana[r.semana];
-        if (!atual || String(r.criadoEm) > String(atual.criadoEm)) porSemana[r.semana] = r;
-      });
-    return Promise.all(Object.keys(porSemana).map(function (n) {
-      var reg = porSemana[n];
-      return estado.repo.lerBytes(reg.caminhoGerado).then(function (bytes) {
-        return bytes ? { n: Number(n), registro: reg, wb: window.XLSX.read(bytes, { type: 'array', cellDates: true }) } : null;
-      });
-    })).then(function (l) { return l.filter(Boolean); });
-  }
-
-  /** Lê o arquivo, confere, gera e salva. Devolve true se deu certo. */
-  function enviarArquivo(aba, arq, semana, escolha) {
+  /** Lê o arquivo do gateway, confere, gera e salva. Devolve true se deu certo. */
+  function enviarArquivo(aba, arq, escolha) {
     var passo = passoDe(aba), resultado, nomeMes = nomeComMes(arq.name, escolha);
     passo('Lendo e conferindo "' + arq.name + '"…');
-    var sem = semanaDoEnvio(semana), buffer;
     return concluir(aba, arq.arrayBuffer().then(function (buf) {
-      buffer = buf;
-      passo('Juntando as semanas anteriores do mês…');
-      return carregarAnteriores(aba, R.mesDoNome(nomeMes), sem);
-    }).then(function (anteriores) {
-      var buf = buffer;
-      passo('Conferindo "' + arq.name + '" (Semana ' + sem + ')…');
       return esperarTela().then(function () {
-        resultado = P.processar(aba, nomeMes, buf, sem, anteriores);
-        resultado.origemWb = function () { return P.lerArquivo(arq.name, buf); };
-        conferirAlvo(aba, resultado);
+        resultado = P.processar(aba, nomeMes, buf, new Date());
         resultado.original = new Uint8Array(buf);
         passo('Salvando a planilha enviada e a gerada…');
-        return salvarProcessamento(aba, arq.name, resultado, passo, '').then(function (reg) { return [reg, resultado]; }); // a planilha do Google do mês é preenchida em concluir()
+        return salvarProcessamento(aba, arq.name, resultado, passo, '').then(function (reg) { return [reg, resultado]; });
       });
     }));
-  }
-
-  /** Lê a planilha pelo link do Google, confere, gera e salva. */
-  function enviarLink(aba, link, semana, escolha) {
-    var passo = passoDe(aba), resultado, nomeMes;
-    passo('Lendo a planilha no Google Planilhas…');
-    var sem = semanaDoEnvio(semana), planilha;
-    return concluir(aba, window.Google.lerPlanilha(link, estado.chaveGoogle).then(function (g) {
-      planilha = g; nomeMes = nomeComMes(g.titulo, escolha);
-      passo('Juntando as semanas anteriores do mês…');
-      return carregarAnteriores(aba, R.mesDoNome(nomeMes), sem);
-    }).then(function (anteriores) {
-      var g = planilha;
-      passo('Conferindo "' + g.titulo + '" (Semana ' + sem + ')…');
-      return esperarTela().then(function () {
-        var wb = P.livroDeAbas(g.nomesAbas, g.abas);
-        resultado = P.processarLivro(aba, nomeMes, wb, sem, anteriores);
-        resultado.origemWb = function () { return wb; };
-        conferirAlvo(aba, resultado);
-        resultado.original = P.gravar(wb);
-        passo('Salvando a cópia (Excel) da planilha como estava e a planilha gerada…');
-        return salvarProcessamento(aba, g.titulo + '.xlsx', resultado, passo, g.link).then(function (reg) {
-          return atualizarGoogle(aba, g, resultado, reg, passo).then(function () { return [reg, resultado]; });
-        });
-      });
-    }));
-  }
-
-  /** Atualiza a própria planilha do Google (só com "Entrar com Google"). Nunca impede o resto de ser salvo. */
-  function atualizarGoogle(aba, g, resultado, reg, passo) {
-    if (!window.Google.conectado()) {
-      reg.avisoGoogle = 'A planilha original do Google não foi alterada, porque ninguém entrou com Google. Clique em "Entrar com Google" para que a plataforma atualize a planilha direto no link.';
-      return Promise.resolve();
-    }
-    var x = resultado.google;
-    passo(aba === 'faturas' ? 'Pintando a aba "' + x.aba + '" na planilha do Google…' : 'Criando a aba "' + x.titulo + '" na planilha do Google…');
-    var escrita = aba === 'faturas'
-      ? window.Google.pintarAba(g, x.aba, x.colunas, x.indices, x.cores)
-      : window.Google.escreverAba(g, x.titulo, x.valores);
-    return escrita.then(function () {
-      passo('Colocando o filtro de desconectados e inativos na planilha do Google…');
-      return window.Google.filtrarAbas(g, x.filtros).catch(function () { /* sem o filtro, o resto continua valendo */ });
-    }).then(function () {
-      reg.googleAtualizada = aba === 'faturas' ? 'Aba "' + x.aba + '" pintada' : 'Aba "' + x.titulo + '" criada';
-      return estado.repo.atualizarJSON(ARQ_INDICE, { registros: [] }, function (ind) {
-        (ind.registros || []).forEach(function (r) { if (r.id === reg.id) r.googleAtualizada = reg.googleAtualizada; });
-        return ind;
-      }, 'Índice: planilha do Google atualizada (' + estado.nome + ')').then(function (ind) { estado.registros = ind.registros; });
-    }).catch(function (err) {
-      reg.avisoGoogle = 'A planilha gerada e a cópia foram salvas, mas não consegui atualizar a planilha do Google: ' + err.message;
-    });
   }
 
   function concluir(aba, promessa) {
     var t = TEXTOS[aba], resultado;
     return promessa.then(function (par) {
       var reg = par[0]; resultado = par[1];
-      var st = mostrarStatus(aba, 'ok', '<b>' + esc(reg.nomeGerado) + '</b> gerada. Semana ' + esc(reg.semana) + ': ' +
+      var st = mostrarStatus(aba, 'ok', '<b>' + esc(reg.nomeGerado) + '</b> gerada: ' +
         num(reg.semFatura) + ' ' + t.rotSem + ' de ' + num(reg.total) + ' ' + t.rotTotal + '. ' +
         (reg.desconsiderados ? '<br>' + num(reg.desconsiderados) + (aba === 'faturas' ? ' instalações' : ' contratos') + ' desconectados ou inativos ficaram de fora. ' : '') +
         '<button class="btn btn-peq btn-primario" type="button">Baixar planilha gerada</button>' +
-        (reg.googleAtualizada ? '<br>✔ Planilha do Google atualizada no mesmo link: ' + esc(reg.googleAtualizada) + '. <a href="' + esc(reg.linkOrigem) + '" target="_blank" rel="noopener">Abrir no Google</a>' : '') +
-        (reg.avisoGoogle ? '<br><span class="aviso-google">' + esc(reg.avisoGoogle) + '</span>' : '') +
-        (reg.planilhaMes ? '<br>✔ Também na planilha do Google de ' + esc(rotuloMes(reg.mes)) + ' (aba "' + esc(reg.planilhaMes.aba) + '"). <a href="' + esc(reg.planilhaMes.link) + '" target="_blank" rel="noopener">Abrir</a>' : '') +
-        (reg.avisoMes ? '<br><span class="aviso-google">' + esc(reg.avisoMes) + '</span>' : ''));
+        '');
       $('button', st).addEventListener('click', function () { baixarBytes(resultado.bytes, reg.nomeGerado + '.xlsx', XLSX_MIME); });
-      estado.progresso = null;
       renderListas();
       return true;
     }).catch(function (err) {
       mostrarStatus(aba, 'falha', esc(err.message));
       return false;
-    });
-  }
-
-  /* ---------- planilha do Google do mês: uma por mês, com todas as semanas (faturas e contratos) ---------- */
-  var ARQ_MESES = 'dados/planilhas-mes.json';
-  function lerPlanilhasMes() { return estado.repo.lerJSON(ARQ_MESES, { meses: {} }).then(function (d) { estado.meses = d.meses || {}; return estado.meses; }); }
-  function planilhaMes(chave) {
-    return lerPlanilhasMes().then(function (meses) {
-      if (meses[chave]) return meses[chave];
-      var p = String(chave).split('-'), titulo = 'Faturas e Contratos – ' + MESES[Number(p[1]) - 1] + ' ' + p[0];
-      return window.Google.criarPlanilha(titulo).then(function (nova) {
-        nova.criadaEm = new Date().toISOString(); nova.criadaPor = estado.nome;
-        return estado.repo.atualizarJSON(ARQ_MESES, { meses: {} }, function (d) { d.meses = d.meses || {}; if (!d.meses[chave]) d.meses[chave] = nova; return d; }, 'Planilha do Google de ' + titulo + ' (' + estado.nome + ')')
-          .then(function (d) { estado.meses = d.meses; desenharMeses(); return d.meses[chave]; });
-      });
-    });
-  }
-  /** Escreve uma semana (faturas ou contratos) na planilha do Google do mês: uma aba por semana. */
-  function semanaNoMes(aba, semana, link, resultado) {
-    var x = resultado.google, titulo;
-    return window.Google.lerPlanilha(link, estado.chaveGoogle).then(function (g) {
-      if (aba === 'contratos') { titulo = x.titulo; return window.Google.escreverAba(g, titulo, x.valores, 10).then(function () { return g; }); }
-      titulo = 'Faturas - Semana ' + semana;
-      var wb = resultado.origemWb(), ws = wb.Sheets[x.aba];
-      var aoa = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: true });
-      for (var r0 = window.XLSX.utils.decode_range(ws['!ref']).s.r; r0 > 0; r0--) aoa.unshift([]);
-      return window.Google.escreverAba(g, titulo, aoa, 10)
-        .then(function () { return window.Google.lerPlanilha(link, estado.chaveGoogle); })
-        .then(function (g2) { return window.Google.pintarAba(g2, titulo, x.colunas, x.indices, x.cores).then(function () { return g2; }); });
-    }).then(function (g) {
-      var vazia = ['Página1', 'Sheet1', 'Planilha1'].filter(function (n) { return g.folhas[n]; })[0];
-      if (vazia && Object.keys(g.folhas).length > 1) return window.Google.lote(g.id, [{ deleteSheet: { sheetId: g.folhas[vazia].sheetId } }]).catch(function () {});
-    }).then(function () { return titulo; });
-  }
-  /** Preenche a planilha do mês com as semanas já enviadas (a última de cada semana), refazendo a partir do arquivo enviado. */
-  function preencherMes(chave, exceto) {
-    var pm = (estado.meses || {})[chave]; if (!pm) return Promise.resolve(0);
-    var ult = {};
-    estado.registros.filter(function (r) { return r.mes === chave && r.id !== exceto; }).forEach(function (r) {
-      var k = r.aba + '|' + r.semana; if (!ult[k] || String(r.criadoEm) > String(ult[k].criadoEm)) ult[k] = r;
-    });
-    var lista = Object.keys(ult).map(function (k) { return ult[k]; }).sort(function (a, b) { return a.semana - b.semana; }), n = 0;
-    return lista.reduce(function (p, r) {
-      return p.then(function () {
-        return estado.repo.lerBytes(r.caminhoOrigem).then(function (bytes) {
-          if (!bytes) return;
-          var buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-          return carregarAnteriores(r.aba, { chave: chave }, Number(r.semana)).then(function (ant) {
-            var nome = nomeComMes(r.nomeOrigem, { mes: Number(chave.split('-')[1]), ano: Number(chave.split('-')[0]) });
-            var res = P.processar(r.aba, nome, buf, Number(r.semana), ant);
-            res.origemWb = function () { return P.lerArquivo(r.nomeOrigem, buf); };
-            return semanaNoMes(r.aba, r.semana, pm.link, res).then(function () { n++; });
-          });
-        }).catch(function () { /* uma semana com problema não impede as outras */ });
-      });
-    }, Promise.resolve()).then(function () { return n; });
-  }
-  function paraPlanilhaDoMes(aba, reg, resultado) {
-    if (!window.Google.conectado()) { reg.avisoMes = 'Conecte o Google para a semana entrar também na planilha do Google do mês.'; return Promise.resolve(); }
-    var x = resultado.google, titulo, link, nova = !(estado.meses || {})[reg.mes];
-    return planilhaMes(reg.mes).then(function (pm) {
-      link = pm.link;
-      // mês novo: entram também as semanas que já tinham sido enviadas
-      return (nova ? preencherMes(reg.mes, reg.id) : Promise.resolve()).then(function () { return semanaNoMes(aba, reg.semana, link, resultado); });
-    }).then(function (t) { titulo = t;
-      reg.planilhaMes = { aba: titulo, link: link };
-      return estado.repo.atualizarJSON(ARQ_INDICE, { registros: [] }, function (ind) {
-        (ind.registros || []).forEach(function (r) { if (r.id === reg.id) r.planilhaMes = reg.planilhaMes; });
-        return ind;
-      }, 'Índice: semana na planilha do mês (' + estado.nome + ')').then(function (ind) { estado.registros = ind.registros; });
-    }).catch(function (err) { reg.avisoMes = 'A semana não entrou na planilha do Google do mês: ' + err.message; });
-  }
-  function desenharMeses() { renderListas(); }
-  function desenharMesesAntigo() {
-    var meses = estado.meses || {}, chaves = Object.keys(meses).sort().reverse();
-    $$('.meses-google').forEach(function (el) {
-      el.innerHTML = '<div class="card-titulo"><span class="selo">G</span><h3>Planilha do Google de cada mês</h3></div>' +
-        '<p class="ajuda">Toda semana gerada (faturas e contratos) entra também numa planilha do Google do mês, uma aba por semana. Ela é criada sozinha no primeiro envio do mês (com o Google conectado) e fica aberta para a equipe editar.</p>' +
-        (chaves.length ? '<ul class="lista-meses">' + chaves.map(function (k) { return '<li><b>' + esc(rotuloMes(k)) + ':</b> <a href="' + esc(meses[k].link) + '" target="_blank" rel="noopener">' + esc(meses[k].titulo) + '</a></li>'; }).join('') + '</ul>'
-          : '<p class="vazio">Ainda nenhuma. A do mês é criada no próximo envio.</p>');
     });
   }
 
@@ -549,7 +370,7 @@
     var ult = r.semanas[r.semanas.length - 1];
     var registro = {
       id: id, criadoEm: agora.toISOString(), usuario: estado.nome, aba: aba, mes: r.mes.chave, mesRotulo: r.mes.rotulo,
-      semana: ult.n, semanas: (r.semanasNoArquivo || r.semanas.map(function (s) { return s.n; })).join(', '),
+      semana: null, geradaEm: r.quando ? r.quando.texto : '',
       abaOrigem: r.abaOrigem || '', faturasDoMes: ult.faturasDoMes == null ? null : ult.faturasDoMes,
       nomeOrigem: nomeArquivo, caminhoOrigem: caminhoOrigem, linkOrigem: linkOrigem || '', nomeGerado: r.nomeGerado, caminhoGerado: caminhoGerado,
       total: ult.total, comFatura: ult.comFatura, semFatura: ult.pendentes.length,
@@ -558,30 +379,6 @@
     var msg = r.nomeGerado + ' (' + estado.nome + ')';
     return repo.gravarBytes(caminhoOrigem, r.original, 'Enviada: ' + nomeArquivo + ' (' + estado.nome + ')')
       .then(function () { return repo.gravarBytes(caminhoGerado, r.bytes, 'Gerada: ' + msg); })
-      .then(function () {
-        passo('Atualizando o histórico de progresso…');
-        return repo.atualizarJSON(ARQ_HIST, { faturas: {}, contratos: {} }, function (h) {
-          h[aba] = h[aba] || {};
-          r.semanas.forEach(function (s) {
-            var ch = R.chavePeriodo(r.mes.chave, s.n);
-            var p = h[aba][ch] = h[aba][ch] && h[aba][ch].versoes ? h[aba][ch] : { versoes: {} };
-            p.versoes[id] = {
-              mes: r.mes.chave, semana: s.n, total: s.total, comFatura: s.comFatura, semFatura: s.pendentes.length,
-              pendentes: s.pendentes.map(function (x) { return x.instalacao; }), criadoEm: registro.criadoEm
-            };
-          });
-          return h;
-        }, 'Histórico: ' + msg);
-      })
-      .then(function () {
-        return repo.atualizarJSON(ARQ_CLIENTES, { faturas: {}, contratos: {} }, function (c) {
-          c[aba] = c[aba] || {};
-          r.semanas.forEach(function (s) {
-            s.pendentes.forEach(function (p) { c[aba][p.instalacao] = { cliente: p.cliente, cpfCnpj: p.cpfCnpj, info: p.info }; });
-          });
-          return c;
-        }, 'Clientes: ' + msg);
-      })
       .then(function () {
         passo('Registrando na lista de planilhas…');
         return repo.atualizarJSON(ARQ_INDICE, { registros: [] }, function (ind) {
@@ -592,7 +389,7 @@
       .then(function (ind) { estado.registros = ind.registros; return registro; });
   }
 
-  /** Exclui um envio: tira da lista, apaga os dois arquivos e devolve o histórico da semana à versão anterior. */
+  /** Exclui um envio: tira da lista, apaga os dois arquivos  */
   function excluirRegistro(reg) {
     var repo = estado.repo, msg = 'Excluída: ' + reg.nomeGerado + ' (' + estado.nome + ')';
     return repo.atualizarJSON(ARQ_INDICE, { registros: [] }, function (ind) {
@@ -600,19 +397,6 @@
       return ind;
     }, msg).then(function (ind) {
       estado.registros = ind.registros;
-      return repo.atualizarJSON(ARQ_HIST, { faturas: {}, contratos: {} }, function (h) {
-        var porAba = h[reg.aba] || {};
-        Object.keys(porAba).forEach(function (ch) {
-          var p = porAba[ch];
-          if (p.versoes && p.versoes[reg.id]) {
-            delete p.versoes[reg.id];
-            if (!Object.keys(p.versoes).length) delete porAba[ch];
-          } else if (!p.versoes && p.registro === reg.id) {
-            delete porAba[ch];
-          }
-        });
-        return h;
-      }, 'Histórico: ' + msg);
     }).then(function () { return repo.apagar(reg.caminhoGerado, msg); })
       .then(function () { return repo.apagar(reg.caminhoOrigem, msg); });
   }
@@ -620,7 +404,6 @@
   function carregarLista() {
     if (!estado.repo) return;
     $$('.painel .lista').forEach(function (l) { if (!estado.registros.length) l.innerHTML = '<p class="vazio">Carregando…</p>'; });
-    lerPlanilhasMes().then(desenharMeses).catch(function () { /* sem a lista de meses */ });
     return estado.repo.lerJSON(ARQ_INDICE, { registros: [] }).then(function (ind) {
       estado.registros = ind.registros || [];
       renderListas();
@@ -639,7 +422,7 @@
     return '<div class="item" data-id="' + esc(r.id) + '"><div>' +
       '<div class="item-titulo">' + esc(r.nomeGerado) + (r.googleAtualizada ? ' <span class="tag tag-ok" title="' + esc(r.googleAtualizada) + '">Google atualizado</span>' : '') + '</div>' +
       '<div class="item-meta">Gerada em ' + esc(dataHora(r.criadoEm)) + ' por ' + esc(r.usuario) +
-        ' · semanas ' + esc(r.semanas) + ' · enviada: ' + esc(r.nomeOrigem) + '</div>' +
+        (r.semana ? ' · semana ' + esc(r.semana) : '') + ' · enviada: ' + esc(r.nomeOrigem) + '</div>' +
       '<div class="numeros"><span><b>' + num(r.total) + '</b> ' + t.rotTotal + '</span>' +
         '<span><b>' + num(r.comFatura) + '</b> ' + t.rotCom + '</span>' +
         '<span><b>' + num(r.semFatura) + '</b> ' + t.rotSem + '</span></div>' +
@@ -664,19 +447,8 @@
     var porMes = {};
     regs.forEach(function (r) { (porMes[r.mes] = porMes[r.mes] || []).push(r); });
     el.innerHTML = Object.keys(porMes).sort().reverse().map(function (mes, i) {
-      var itens = porMes[mes], porSemana = {};
-      itens.forEach(function (r) { (porSemana[r.semana] = porSemana[r.semana] || []).push(r); });
-      var maxSemana = Math.max.apply(null, [4].concat(itens.map(function (r) { return Number(r.semana); })));
-      var semanas = '';
-      for (var s = 1; s <= maxSemana; s++) {
-        var lista = porSemana[s] || [];
-        semanas += '<div class="semana-bloco">' +
-          '<div class="semana-topo"><b>Semana ' + s + '</b>' +
-          '<span class="semana-qtd">' + (lista.length ? lista.length + (lista.length === 1 ? ' planilha' : ' planilhas') : 'sem planilha') + '</span>' +
-          '<button class="btn btn-peq" data-inserir="' + s + '" data-mes="' + mes + '">+ Inserir planilha</button></div>' +
-          (lista.length ? lista.map(function (r) { return itemHtml(r, t); }).join('') : '<p class="semana-vazia">Nenhuma planilha nesta semana.</p>') +
-          '</div>';
-      }
+      var itens = porMes[mes].slice().sort(function (a, b) { return String(b.criadoEm).localeCompare(String(a.criadoEm)); });
+      var semanas = itens.map(function (r) { return itemHtml(r, t); }).join(''); // da mais recente para a mais antiga
       var google = ''; // só arquivo Excel: sem planilha do Google do mês
       return '<details class="mes"' + (i === 0 ? ' open' : '') + '><summary>' + esc(rotuloMes(mes)) +
         '<small>' + itens.length + (itens.length === 1 ? ' planilha' : ' planilhas') + '</small></summary>' + google + semanas + '</details>';
@@ -694,15 +466,6 @@
       });
     });
 
-    $$('[data-criar-mes]', el).forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (!window.Google.conectado()) { avisar('Conecte o Google primeiro.'); return; }
-        b.disabled = true; b.textContent = 'Criando e preenchendo…';
-        planilhaMes(b.dataset.criarMes).then(function () { return preencherMes(b.dataset.criarMes); })
-          .then(function (n) { avisar('Planilha do Google do mês criada' + (n ? ' com ' + n + ' semana(s)' : '') + '.'); renderListas(); })
-          .catch(function (e) { avisar('Não consegui criar: ' + e.message); b.disabled = false; });
-      });
-    });
     // Abrir no Google: cria uma cópia da planilha gerada no Google Drive de quem clicou (só na 1ª vez) e abre
     $$('[data-google]', el).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -723,23 +486,6 @@
           .catch(function (e) { if (jan) jan.close(); avisar('Não consegui abrir no Google: ' + e.message); b.disabled = false; b.textContent = 'Abrir no Google'; });
       });
     });
-    $$('[data-inserir]', el).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var painel = $('[data-painel="' + aba + '"]');
-        estado.alvo[aba] = { mes: b.dataset.mes, semana: b.dataset.inserir };
-        $('form .sel-semana', painel).value = b.dataset.inserir;
-        var pm = String(b.dataset.mes).split('-'); $('form .sel-mes', painel).value = String(Number(pm[1])); $('form .sel-ano', painel).value = pm[0];
-        var alvo = $('.alvo', painel);
-        alvo.hidden = false;
-        alvo.innerHTML = 'Inserindo na <b>Semana ' + esc(b.dataset.inserir) + '</b> de <b>' + esc(rotuloMes(b.dataset.mes)) +
-          '</b>. Escolha o arquivo e clique em Gerar planilha. <button type="button" class="btn btn-link">Cancelar</button>';
-        $('button', alvo).addEventListener('click', function () { estado.alvo[aba] = null; alvo.hidden = true; $('form .sel-semana', painel).value = ''; $('form .sel-mes', painel).value = ''; });
-        $('.card', painel).scrollIntoView({ behavior: 'smooth', block: 'start' });
-        var campo = estado.modo[aba] === 'link' ? $('.campo-link', painel) : null;
-        if (campo) setTimeout(function () { campo.focus(); }, 300);
-      });
-    });
-
     // Excluir pede confirmação no próprio botão (2 cliques)
     $$('[data-excluir]', el).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -753,8 +499,7 @@
         }
         b.disabled = true; b.textContent = 'Excluindo…';
         excluirRegistro(reg).then(function () {
-          estado.progresso = null;
-          renderListas();
+              renderListas();
           avisar('"' + reg.nomeGerado + '" foi excluída.');
         }).catch(function (err) {
           avisar(err.message);
@@ -765,198 +510,6 @@
   }
 
   function alertar(msg) { avisar(msg); }
-
-  /* ---------- aba 3: progresso ---------- */
-  function segmentado(id, chave) {
-    $$('#' + id + ' button').forEach(function (b) {
-      b.addEventListener('click', function () {
-        $$('#' + id + ' button').forEach(function (x) { x.classList.toggle('ativo', x === b); });
-        estado[chave] = b.dataset.v;
-        renderProgresso();
-      });
-    });
-  }
-  segmentado('prog-aba', 'progAba');
-  segmentado('prog-periodo', 'progPeriodo');
-  $('#prog-atualizar').addEventListener('click', carregarProgresso);
-
-  function carregarProgresso() {
-    $('#prog-conteudo').innerHTML = '<p class="vazio">Carregando…</p>';
-    Promise.all([estado.repo.lerJSON(ARQ_HIST, {}), estado.repo.lerJSON(ARQ_CLIENTES, {})])
-      .then(function (r) { estado.progresso = R.calcularProgresso(r[0], r[1]); renderProgresso(); })
-      .catch(function (err) { $('#prog-conteudo').innerHTML = '<p class="vazio">' + esc(err.message) + '</p>'; });
-  }
-
-  function variacao(atual, anterior, menorMelhor) {
-    if (anterior == null) return '<small>primeira conferência</small>';
-    var d = atual - anterior;
-    if (!d) return '<small>igual à conferência anterior</small>';
-    var cls = (d > 0) === menorMelhor ? 'sobe' : 'desce';
-    return '<small class="' + cls + '">' + (d > 0 ? '▲ ' : '▼ ') + num(Math.abs(d)) + ' em relação à anterior</small>';
-  }
-
-  function renderProgresso() {
-    var dados = estado.progresso;
-    if (!dados) return;
-    var aba = estado.progAba, t = TEXTOS[aba], d = dados[aba];
-    var serie = d[estado.progPeriodo] || [];
-    var el = $('#prog-conteudo');
-    if (!serie.length) { el.innerHTML = '<div class="card"><p class="vazio">Ainda não há conferências de ' + t.titulo + '.</p></div>'; return; }
-
-    var u = serie[serie.length - 1], a = serie.length > 1 ? serie[serie.length - 2] : null;
-    var cobertura = u.total ? Math.round(u.comFatura / u.total * 1000) / 10 : null;
-    var cobAnt = a && a.total ? Math.round(a.comFatura / a.total * 1000) / 10 : null;
-    var unidade = estado.progPeriodo === 'semanal' ? 'semana' : 'mês';
-
-    var html = '<div class="kpis">' +
-      '<div class="kpi"><span>Sem fatura na última conferência</span><strong>' + num(u.semFatura) + '</strong>' + variacao(u.semFatura, a && a.semFatura, true) + '</div>' +
-      '<div class="kpi"><span>Resolvidos desde a anterior</span><strong>' + num(u.resolvidos) + '</strong><small>tinham pendência e passaram a ter fatura</small></div>' +
-      '<div class="kpi"><span>Novos sem fatura</span><strong>' + num(u.novos) + '</strong><small>não estavam pendentes na anterior</small></div>' +
-      '<div class="kpi"><span>Continuam sem fatura</span><strong>' + num(u.persistentes) + '</strong><small>pendentes nas duas últimas</small></div>' +
-      '<div class="kpi"><span>Cobertura de faturas</span><strong>' + (cobertura == null ? '—' : cobertura.toLocaleString('pt-BR') + '%') + '</strong>' +
-        (cobAnt == null ? '<small>' + num(u.comFatura) + ' de ' + num(u.total) + '</small>' : variacao(cobertura, cobAnt, false).replace(/(\d+(?:[.,]\d+)?) em/, '$1 p.p. em')) + '</div>' +
-      '</div>';
-
-    html += '<div class="card"><div class="card-titulo"><h3>Clientes sem fatura por ' + unidade + '</h3></div>' +
-      '<div class="grafico">' + grafico(serie) + '</div></div>';
-
-    html += '<div class="card"><div class="lista-topo"><div class="card-titulo"><h3>Números por ' + unidade + '</h3></div>' +
-      '<button class="btn btn-peq" id="baixar-numeros">Baixar números (Excel)</button></div>' +
-      '<div class="tabela-wrap"><table><thead><tr><th>Período</th><th class="num">' + cap(t.rotTotal) + '</th><th class="num">Com fatura</th>' +
-      '<th class="num">Sem fatura</th><th class="num">Novos</th><th class="num">Resolvidos</th><th class="num">Continuam</th><th class="num">Cobertura</th></tr></thead><tbody>' +
-      serie.slice().reverse().map(function (s) {
-        return '<tr><td>' + esc(s.rotulo) + '</td><td class="num">' + num(s.total) + '</td><td class="num">' + num(s.comFatura) +
-          '</td><td class="num">' + num(s.semFatura) + '</td><td class="num">' + num(s.novos) + '</td><td class="num">' + num(s.resolvidos) +
-          '</td><td class="num">' + num(s.persistentes) + '</td><td class="num">' + (s.total ? (Math.round(s.comFatura / s.total * 1000) / 10).toLocaleString('pt-BR') + '%' : '—') + '</td></tr>';
-      }).join('') + '</tbody></table></div></div>';
-
-    html += '<div class="card"><div class="lista-topo"><div class="card-titulo"><h3>Clientes recorrentes sem fatura</h3></div>' +
-      '<button class="btn btn-peq btn-primario" id="baixar-lista">Baixar lista (Excel)</button></div>' +
-      '<p class="ajuda">Cada cliente que já apareceu sem fatura em alguma conferência, com quantas vezes isso aconteceu e se continua pendente na última (' + esc(rotuloPeriodo(d.ultimoPeriodo)) + ').</p>' +
-      '<div class="lista-filtros"><input class="campo" id="busca" type="search" placeholder="Buscar por nome, instalação ou CPF/CNPJ">' +
-      '<label><input type="checkbox" id="so-pendentes" checked> Só quem continua sem fatura</label>' +
-      '<label>Mínimo de vezes <select class="campo" id="min-vezes"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option></select></label>' +
-      '<span class="atualizado" id="contagem"></span></div>' +
-      '<div class="rolagem"><table><thead><tr><th>Situação</th><th>Cliente</th><th>Instalação</th><th>CPF/CNPJ</th>' +
-      '<th class="num">Vezes sem fatura</th><th class="num">Seguidas</th><th class="num">Meses</th><th>Primeira</th><th>Última</th><th>Detalhes</th></tr></thead>' +
-      '<tbody id="corpo-clientes"></tbody></table></div></div>';
-
-    el.innerHTML = html;
-    ligarGrafico(serie);
-    ['busca', 'so-pendentes', 'min-vezes'].forEach(function (id) { $('#' + id).addEventListener('input', renderClientes); });
-    $('#baixar-lista').addEventListener('click', function () { baixarLista(filtrarClientes(), aba); });
-    $('#baixar-numeros').addEventListener('click', function () { baixarNumeros(serie, aba); });
-    renderClientes();
-  }
-
-  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-
-  function filtrarClientes() {
-    var d = estado.progresso[estado.progAba];
-    var busca = ($('#busca').value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    var so = $('#so-pendentes').checked, min = Number($('#min-vezes').value);
-    return d.clientes.filter(function (c) {
-      if (so && !c.pendenteAgora) return false;
-      if (c.vezes < min) return false;
-      if (!busca) return true;
-      return (c.cliente + ' ' + c.instalacao + ' ' + c.cpfCnpj).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').indexOf(busca) >= 0;
-    });
-  }
-
-  function renderClientes() {
-    var lista = filtrarClientes();
-    $('#contagem').textContent = num(lista.length) + (lista.length === 1 ? ' cliente' : ' clientes');
-    var max = 500;
-    $('#corpo-clientes').innerHTML = lista.slice(0, max).map(function (c) {
-      return '<tr><td>' + (c.pendenteAgora ? '<span class="tag tag-pendente">Sem fatura</span>' : '<span class="tag tag-ok">Resolvido</span>') +
-        '</td><td>' + esc(c.cliente || '—') + '</td><td>' + esc(c.instalacao) + '</td><td>' + esc(c.cpfCnpj) +
-        '</td><td class="num">' + c.vezes + '</td><td class="num">' + c.seguidas + '</td><td class="num">' + c.meses +
-        '</td><td>' + esc(rotuloPeriodo(c.primeira)) + '</td><td>' + esc(rotuloPeriodo(c.ultima)) + '</td><td class="quebra">' + esc(c.info) + '</td></tr>';
-    }).join('') + (lista.length > max ? '<tr><td colspan="10" class="vazio">Mostrando ' + max + ' de ' + num(lista.length) + '. Baixe a lista para ver todos.</td></tr>' : '') +
-      (lista.length ? '' : '<tr><td colspan="10" class="vazio">Nenhum cliente com esses filtros.</td></tr>');
-  }
-
-  /* gráfico de barras simples (uma série, um tom de azul) */
-  function grafico(serie) {
-    var W = 900, H = 260, m = { t: 16, r: 12, b: 34, l: 48 };
-    var max = Math.max.apply(null, serie.map(function (s) { return s.semFatura; }).concat([1]));
-    var passo = Math.pow(10, Math.floor(Math.log10(max)));
-    var topo = Math.ceil(max / passo) * passo;
-    var iw = W - m.l - m.r, ih = H - m.t - m.b;
-    var bw = Math.min(56, iw / serie.length * 0.6), gap = iw / serie.length;
-    var y = function (v) { return m.t + ih - v / topo * ih; };
-    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Clientes sem fatura por período">';
-    for (var i = 0; i <= 4; i++) {
-      var v = topo / 4 * i, yy = y(v);
-      svg += '<line class="grade" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + yy + '" y2="' + yy + '"/>' +
-        '<text x="' + (m.l - 8) + '" y="' + (yy + 4) + '" text-anchor="end">' + num(Math.round(v)) + '</text>';
-    }
-    var cada = Math.ceil(serie.length / 12);
-    serie.forEach(function (s, i) {
-      var x = m.l + gap * i + (gap - bw) / 2, h = Math.max(0, m.t + ih - y(s.semFatura));
-      var r = Math.min(4, bw / 2, h);
-      var y0 = m.t + ih, y1 = y0 - h;
-      var d = 'M' + x + ',' + y0 + 'V' + (y1 + r) + 'Q' + x + ',' + y1 + ' ' + (x + r) + ',' + y1 + 'H' + (x + bw - r) +
-        'Q' + (x + bw) + ',' + y1 + ' ' + (x + bw) + ',' + (y1 + r) + 'V' + y0 + 'Z';
-      svg += '<path class="barra" data-i="' + i + '" d="' + d + '"/>' +
-        '<rect data-i="' + i + '" x="' + (m.l + gap * i) + '" y="' + m.t + '" width="' + gap + '" height="' + ih + '" fill="transparent"/>';
-      if (i % cada === 0 || i === serie.length - 1) {
-        svg += '<text x="' + (x + bw / 2) + '" y="' + (H - 12) + '" text-anchor="middle">' + esc(rotuloCurto(s)) + '</text>';
-      }
-    });
-    return svg + '</svg>';
-  }
-  function rotuloCurto(s) {
-    var p = String(s.mes).split('-');
-    return MESES[Number(p[1]) - 1].slice(0, 3) + '/' + p[0].slice(2) + (estado.progPeriodo === 'semanal' ? ' S' + s.semana : '');
-  }
-  function ligarGrafico(serie) {
-    var tip = $('#tooltip');
-    $$('.grafico [data-i]').forEach(function (n) {
-      if (n.tagName.toLowerCase() !== 'rect') return;
-      n.addEventListener('mousemove', function (e) {
-        var i = Number(n.dataset.i), s = serie[i];
-        $$('.grafico .barra').forEach(function (b) { b.classList.toggle('foco', Number(b.dataset.i) === i); });
-        tip.hidden = false;
-        tip.innerHTML = '<b>' + esc(s.rotulo) + '</b><br>' + num(s.semFatura) + ' sem fatura de ' + num(s.total) +
-          (s.resolvidos != null ? '<br>' + num(s.resolvidos) + ' resolvidos · ' + num(s.novos) + ' novos' : '');
-        tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 270) + 'px';
-        tip.style.top = (e.clientY + 14) + 'px';
-      });
-      n.addEventListener('mouseleave', function () {
-        tip.hidden = true;
-        $$('.grafico .barra').forEach(function (b) { b.classList.remove('foco'); });
-      });
-    });
-  }
-
-  /* downloads em CSV que o Excel abre direto (ponto e vírgula + BOM) */
-  function baixarCSV(nome, cab, linhas) {
-    var cel = function (v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var txt = '﻿' + [cab].concat(linhas).map(function (l) { return l.map(cel).join(';'); }).join('\r\n');
-    var url = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
-    var a = document.createElement('a');
-    a.href = url; a.download = nome;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-  }
-  function hoje() { return new Date().toISOString().slice(0, 10); }
-  function baixarLista(lista, aba) {
-    baixarCSV('clientes-recorrentes-' + aba + '-' + hoje() + '.csv',
-      ['Situação', 'Cliente', 'Instalação', 'CPF/CNPJ', 'Vezes sem fatura', 'Seguidas', 'Meses', 'Primeira', 'Última', 'Detalhes'],
-      lista.map(function (c) {
-        return [c.pendenteAgora ? 'Sem fatura' : 'Resolvido', c.cliente, '="' + c.instalacao + '"', c.cpfCnpj ? '="' + c.cpfCnpj + '"' : '',
-          c.vezes, c.seguidas, c.meses, rotuloPeriodo(c.primeira), rotuloPeriodo(c.ultima), c.info];
-      }));
-  }
-  function baixarNumeros(serie, aba) {
-    baixarCSV('progresso-' + aba + '-' + estado.progPeriodo + '-' + hoje() + '.csv',
-      ['Período', 'Total', 'Com fatura', 'Sem fatura', 'Novos', 'Resolvidos', 'Continuam', 'Cobertura (%)'],
-      serie.map(function (s) {
-        return [s.rotulo, s.total, s.comFatura, s.semFatura, s.novos == null ? '' : s.novos, s.resolvidos == null ? '' : s.resolvidos,
-          s.persistentes == null ? '' : s.persistentes, s.total ? String(Math.round(s.comFatura / s.total * 1000) / 10).replace('.', ',') : ''];
-      }));
-  }
 
   /* ---------- configurações (chave do Google) ---------- */
   function carregarChaveGoogle() {

@@ -350,7 +350,10 @@
     ['faturas', 'contratos'].forEach(function (aba) {
       var h = (historico && historico[aba]) || {};
       var info = (clientes && clientes[aba]) || {};
-      var ordem = Object.keys(h).sort();
+      // ordem: mês, depois quando foi gerada (as semanas antigas e as gerações novas ficam na ordem certa)
+      var ordem = Object.keys(h).sort(function (a, b) {
+        return String(h[a].mes).localeCompare(String(h[b].mes)) || String(h[a].criadoEm || a).localeCompare(String(h[b].criadoEm || b));
+      });
       var conj = {};
       ordem.forEach(function (ch) { conj[ch] = {}; (h[ch].pendentes || []).forEach(function (k) { conj[ch][k] = true; }); });
 
@@ -361,7 +364,7 @@
           Object.keys(atual).forEach(function (k) { if (ant && ant[k]) persist++; else novos++; });
           if (ant) Object.keys(ant).forEach(function (k) { if (!atual[k]) resolvidos++; });
           return { chave: ch, mes: p.mes, semana: p.semana,
-            rotulo: rotuloMes(p.mes) + (mensal ? '' : ' · Semana ' + p.semana),
+            rotulo: rotuloMes(p.mes) + (mensal ? '' : (p.semana ? ' · Semana ' + p.semana : ' · gerada em ' + (p.geradaEm || ''))), geradaEm: p.geradaEm || '',
             total: p.total, comFatura: p.comFatura, semFatura: p.semFatura,
             novos: ant ? novos : null, persistentes: ant ? persist : null, resolvidos: ant ? resolvidos : null };
         });

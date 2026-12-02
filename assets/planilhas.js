@@ -103,93 +103,70 @@
     return new Uint8Array(X.write(wb, { bookType: 'xlsx', type: 'array', compression: true, cellDates: false }));
   }
 
-  /**
-   * Abas das semanas anteriores do mesmo mês, copiadas das planilhas já geradas.
-   * anteriores: [{ n, registro, wb }]. Em Faturas, as cores são refeitas com as mesmas regras.
-   */
-  function abasAnteriores(anteriores, semana, aba, mes) {
-    var lista = (anteriores || []).filter(function (a) { return a.n < semana; }).sort(function (a, b) { return a.n - b.n; });
-    var out = [];
-    lista.forEach(function (a) {
-      var d = dadosDaAba(a.wb, 'Semana ' + a.n);
-      if (!d.cab.length) return;
-      if (aba === 'faturas') d.linhas = R.filtrarStatus(d.cab, d.linhas).linhas; // desconectados e inativos não contam
-      var an = aba === 'faturas' ? R.analisarFaturas(d.cab, d.linhas, mes.chave) : null;
-      out.push({ n: a.n, ws: abaDeDados(d.cab, d.linhas, an ? an.cores : null), linhas: d.linhas.length,
-        total: an ? an.total : a.registro.total, comFatura: an ? an.comFatura : a.registro.comFatura,
-        semFatura: an ? an.pendentes.length : a.registro.semFatura, faturasDoMes: a.registro.faturasDoMes });
-    });
-    return out;
-  }
-
-  /** ABA 1: gera "Faturas Pendentes – <Mês> – Semana N" (N = semana pela data do envio ou a escolhida). */
-  function gerarFaturas(wb, mes, semana, anteriores) {
-    var nomeAba = R.abaFaturas(wb.SheetNames, semana);
+  /** ABA 1: gera "Faturas Pendentes – <Mês> – gerada em <data>". */
+  function gerarFaturas(wb, mes, quando) {
+    var nomeAba = R.abaFaturas(wb.SheetNames, null);
     var d = dadosDaAba(wb, nomeAba);
     var f = R.filtrarUltimosMeses(d.cab, d.linhas, d.indices, mes.chave);
-    if (!f.linhas.length) throw new Error('A aba "' + nomeAba + '" não tem faturas de ' + f.janela.map(R.rotuloMes).join(', ') + '.');
+    if (!f.linhas.length) throw new Error('A planilha de faturas não tem faturas de ' + f.janela.map(R.rotuloMes).join(', ') + '.');
     var st = R.filtrarStatus(d.cab, f.linhas, f.indices); // desconectados e inativos ficam de fora
     f.linhas = st.linhas; f.indices = st.indices;
     var a = R.analisarFaturas(d.cab, f.linhas, mes.chave);
-    var atual = { n: semana, total: a.total, comFatura: a.comFatura, pendentes: a.pendentes, linhas: f.linhas.length, removidas: f.removidas,
+    var atual = { n: null, total: a.total, comFatura: a.comFatura, pendentes: a.pendentes, linhas: f.linhas.length, removidas: f.removidas,
       desconsiderados: st.instalacoes };
-    var prev = abasAnteriores(anteriores, semana, 'faturas', mes);
     var meses = f.janela.map(R.rotuloMes).join(', ');
 
     var out = X.utils.book_new();
-    var resumo = prev.map(function (p) { return ['Semana ' + p.n, meses, p.linhas, p.total, p.comFatura, p.semFatura, '', '']; })
-      .concat([['Semana ' + semana, meses, atual.linhas, atual.total, atual.comFatura, atual.pendentes.length, atual.removidas, st.instalacoes]]);
-    X.utils.book_append_sheet(out, abaSimples(['Semana', 'Meses considerados', 'Linhas (faturas)', 'Instalações', 'Com fatura de ' + mes.rotulo, 'Sem fatura (gerar)', 'Linhas de outros meses (fora do filtro)', 'Desconectados/inativos (desconsiderados)'], resumo), 'Resumo');
-    prev.forEach(function (p) { X.utils.book_append_sheet(out, p.ws, 'Semana ' + p.n); });
-    X.utils.book_append_sheet(out, abaDeDados(d.cab, f.linhas, a.cores), 'Semana ' + semana);
+    X.utils.book_append_sheet(out, abaSimples(['Gerada em', 'Meses considerados', 'Linhas (faturas)', 'Instalações', 'Com fatura de ' + mes.rotulo, 'Sem fatura (gerar)', 'Linhas de outros meses (fora do filtro)', 'Desconectados/inativos (desconsiderados)'],
+      [[quando.texto, meses, atual.linhas, atual.total, atual.comFatura, atual.pendentes.length, atual.removidas, st.instalacoes]]), 'Resumo');
+    X.utils.book_append_sheet(out, abaDeDados(d.cab, f.linhas, a.cores), 'Faturas');
     X.utils.book_append_sheet(out, abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Detalhes'],
-      a.pendentes.map(function (p) { return [p.instalacao, p.cliente, p.cpfCnpj, p.info]; })), 'Pendentes – Semana ' + semana);
-    return { nomeGerado: 'Faturas Pendentes – ' + mes.rotulo + ' – Semana ' + semana, bytes: gravar(out), semanas: [atual],
-      semanasNoArquivo: prev.map(function (p) { return p.n; }).concat([semana]), abaOrigem: nomeAba,
-      google: { aba: nomeAba, colunas: d.cab.length, indices: f.indices, cores: a.cores,
-        filtros: [{ aba: nomeAba, ocultar: st.ocultar }] } };
+      a.pendentes.map(function (p) { return [p.instalacao, p.cliente, p.cpfCnpj, p.info]; })), 'Pendentes');
+    return { nomeGerado: 'Faturas Pendentes – ' + mes.rotulo + ' – gerada em ' + quando.nome, bytes: gravar(out), semanas: [atual], abaOrigem: nomeAba };
   }
 
-  /** ABA 2: gera "Contratos sem Faturas – <Mês> – Semana N". */
-  function gerarContratos(wb, mes, semana, anteriores) {
-    var par = R.abaContratos(wb.SheetNames, semana);
+  /** ABA 2: gera "Contratos sem Faturas – <Mês> – gerada em <data>". */
+  function gerarContratos(wb, mes, quando) {
+    var par = R.abaContratos(wb.SheetNames, null);
     var c = dadosDaAba(wb, par.c), f = dadosDaAba(wb, par.f);
-    var stC = R.filtrarStatus(c.cab, c.linhas), stF = R.filtrarStatus(f.cab, f.linhas, f.indices);
+    var stC = R.filtrarStatus(c.cab, c.linhas);
     var desconsiderados = stC.removidas;
     c.linhas = stC.linhas; // contratos desconectados ou inativos não entram na conferência
     var a = R.analisarContratos(c.cab, c.linhas, f.cab, f.linhas, mes.chave, par.c);
     var linhas = a.indices.map(function (i) { return c.linhas[i]; });
-    var atual = { n: semana, total: a.total, comFatura: a.comFatura, pendentes: a.pendentes, faturasDoMes: a.faturasDoMes, desconsiderados: desconsiderados };
-    var prev = abasAnteriores(anteriores, semana, 'contratos', mes);
+    var atual = { n: null, total: a.total, comFatura: a.comFatura, pendentes: a.pendentes, faturasDoMes: a.faturasDoMes, desconsiderados: desconsiderados };
 
     var out = X.utils.book_new();
-    var resumo = prev.map(function (p) { return ['Semana ' + p.n, p.total, p.comFatura, p.semFatura, p.faturasDoMes == null ? '' : p.faturasDoMes, '']; })
-      .concat([['Semana ' + semana, atual.total, atual.comFatura, atual.pendentes.length, atual.faturasDoMes, desconsiderados]]);
-    X.utils.book_append_sheet(out, abaSimples(['Semana', 'Contratos vinculados', 'Com fatura de ' + mes.rotulo, 'Sem fatura', 'Faturas de ' + mes.rotulo + ' no gateway', 'Desconectados/inativos (desconsiderados)'], resumo), 'Resumo');
-    prev.forEach(function (p) { X.utils.book_append_sheet(out, p.ws, 'Semana ' + p.n); });
-    X.utils.book_append_sheet(out, abaDeDados(c.cab, linhas, null), 'Semana ' + semana);
-    return { nomeGerado: 'Contratos sem Faturas – ' + mes.rotulo + ' – Semana ' + semana, bytes: gravar(out), semanas: [atual],
-      semanasNoArquivo: prev.map(function (p) { return p.n; }).concat([semana]), abaOrigem: par.c + ' + ' + par.f,
-      google: { titulo: 'Contratos sem Fatura – Semana ' + semana, valores: [c.cab].concat(normalizarCodigos(c.cab, linhas)),
-        filtros: [{ aba: par.c, ocultar: stC.ocultar }, { aba: par.f, ocultar: stF.ocultar }] } };
+    X.utils.book_append_sheet(out, abaSimples(['Gerada em', 'Contratos vinculados', 'Com fatura de ' + mes.rotulo, 'Sem fatura', 'Faturas de ' + mes.rotulo + ' no gateway', 'Desconectados/inativos (desconsiderados)'],
+      [[quando.texto, atual.total, atual.comFatura, atual.pendentes.length, atual.faturasDoMes, desconsiderados]]), 'Resumo');
+    X.utils.book_append_sheet(out, abaDeDados(c.cab, linhas, null), 'Contratos sem fatura');
+    return { nomeGerado: 'Contratos sem Faturas – ' + mes.rotulo + ' – gerada em ' + quando.nome, bytes: gravar(out), semanas: [atual], abaOrigem: par.c + ' + ' + par.f };
+  }
+
+  /** Data e hora da geração: texto para a planilha ("02/12/2026 13:33") e para o nome do arquivo ("02-12-2026 13h33"). */
+  function quandoDe(d) {
+    d = d || new Date();
+    var p = function (n) { return ('0' + n).slice(-2); };
+    var dia = p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear(), hora = p(d.getHours()) + ':' + p(d.getMinutes());
+    return { texto: dia + ' ' + hora, nome: dia.replace(/\//g, '-') + ' ' + hora.replace(':', 'h') };
   }
 
   /**
    * Processa uma planilha já aberta. "nome" é o nome do arquivo ou o título da planilha do Google (de onde sai o mês).
    * "semana" é a semana do envio (pela data, ou a escolhida); "anteriores" são as planilhas geradas das semanas anteriores.
    */
-  function processarLivro(aba, nome, wb, semana, anteriores) {
+  function processarLivro(aba, nome, wb, quando) {
     var mes = R.mesDoNome(nome);
     if (!mes) throw new Error('Não identifiquei o mês no nome "' + nome + '". O nome da planilha precisa ter o mês e o ano, por exemplo "OUT 2026".');
-    semana = Number(semana) || R.semanaDaData(new Date());
-    var r = aba === 'faturas' ? gerarFaturas(wb, mes, semana, anteriores) : gerarContratos(wb, mes, semana, anteriores);
-    r.mes = mes;
+    quando = quando && quando.texto ? quando : quandoDe(quando);
+    var r = aba === 'faturas' ? gerarFaturas(wb, mes, quando) : gerarContratos(wb, mes, quando);
+    r.mes = mes; r.quando = quando;
     return r;
   }
 
   /** Processa o arquivo enviado. */
-  function processar(aba, nomeArquivo, buffer, semana, anteriores) {
-    return processarLivro(aba, nomeArquivo, lerArquivo(nomeArquivo, buffer), semana, anteriores);
+  function processar(aba, nomeArquivo, buffer, quando) {
+    return processarLivro(aba, nomeArquivo, lerArquivo(nomeArquivo, buffer), quando);
   }
 
   /** Monta uma planilha a partir das abas lidas do Google (cópia fiel, guardada como "planilha enviada"). */
@@ -203,6 +180,6 @@
   }
 
   var api = { processar: processar, processarLivro: processarLivro, livroDeAbas: livroDeAbas, gravar: gravar,
-    lerArquivo: lerArquivo, dadosDaAba: dadosDaAba };
+    lerArquivo: lerArquivo, dadosDaAba: dadosDaAba, quandoDe: quandoDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Planilhas = api;
 })(this);
