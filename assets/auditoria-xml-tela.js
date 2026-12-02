@@ -207,9 +207,8 @@
   function limparTudo() {
     if (est.gerando) return;
     // Parte 1 (a lista de geradores fica)
-    p1.entradas = []; p1.org = null; p1.conf = null;
-    $('#ax1-arqs').value = ''; $('#ax1-arqs-info').textContent = ''; $('#ax1-msg').textContent = '';
-    $('#ax1-mes').value = diaHoje(); dicaP1(); conferirP1();
+    limparCemig(); $('#ax1-msg').textContent = '';
+    $('#ax1-mes').value = diaHoje(); dicaP1();
     // Parte 2
     est.arquivos = null; est.grupos = null; est.pastaNome = ''; est.dataPasta = null; est.gwExtra = null; est.gwExtraNome = '';
     $('#ax-pasta-input').value = ''; $('#ax-pasta-nome').textContent = ''; $('#ax-pasta-info').innerHTML = '';
@@ -604,6 +603,7 @@
       '<div class="filtros" style="margin-top:12px">' +
         '<button class="btn btn-primario" type="button" id="ax1-salvar" disabled>💾 Salvar a pasta no computador</button>' +
         '<button class="btn" type="button" id="ax1-usar" disabled>Usar na auditoria (Parte 2) →</button>' +
+        '<button class="btn" type="button" id="ax1-limpar-tudo" disabled>🧹 Limpar os arquivos da CEMIG</button>' +
         '<span class="dica" id="ax1-msg" style="margin:0"></span></div>' +
     '</div>';
 
@@ -621,8 +621,15 @@
     zona.addEventListener('drop', function (e) { e.preventDefault(); zona.classList.remove('sobre'); receberArquivos(e.dataTransfer.files); });
     $('#ax1-salvar').addEventListener('click', salvarNoComputador);
     $('#ax1-usar').addEventListener('click', usarNaAuditoria);
+    $('#ax1-limpar-tudo').addEventListener('click', limparCemig);
     if (!window.showDirectoryPicker) $('#ax1-salvar').title = 'Disponível no Chrome e no Edge';
     carregarGeradores();
+  }
+  /** Tira todos os arquivos da CEMIG colocados na Parte 1 (a lista de geradores continua). */
+  function limparCemig() {
+    p1.entradas = []; p1.org = null; p1.conf = null;
+    $('#ax1-arqs').value = ''; $('#ax1-arqs-info').textContent = ''; $('#ax1-msg').textContent = '✔ Arquivos da CEMIG limpos. A lista de geradores continua salva.';
+    conferirP1();
   }
   function dicaP1() { $('#ax1-mes-dica').textContent = 'A pasta vai se chamar "' + nomePastaMes() + '".'; }
   function carregarGeradores() {
@@ -662,15 +669,13 @@
     $('#ax1-arqs-info').textContent = 'Abrindo os arquivos…';
     window.AuditoriaXMLPasta.organizar(p1.entradas, window.JSZip, function (t) { $('#ax1-arqs-info').textContent = t; }).then(function (org) {
       p1.org = org;
-      $('#ax1-arqs-info').innerHTML = n(p1.entradas.length) + ' arquivo(s) colocado(s): ' + esc(p1.entradas.map(function (e) { return e.nome; }).join(', ')) +
-        ' <button class="btn btn-link" type="button" id="ax1-limpar">limpar</button>';
-      $('#ax1-limpar').addEventListener('click', function () { p1.entradas = []; p1.org = null; $('#ax1-arqs-info').textContent = ''; conferirP1(); });
+      $('#ax1-arqs-info').innerHTML = n(p1.entradas.length) + ' arquivo(s) colocado(s): ' + esc(p1.entradas.map(function (e) { return e.nome; }).join(', '));
       conferirP1();
     });
   }
   function conferirP1() {
     var PZ = window.AuditoriaXMLPasta, el = $('#ax1-conferencia');
-    if (!p1.org && !p1.geradores) { el.innerHTML = ''; return; }
+    if (!p1.org && !p1.geradores) { el.innerHTML = ''; $('#ax1-salvar').disabled = true; $('#ax1-usar').disabled = true; $('#ax1-limpar-tudo').disabled = !p1.entradas.length; return; }
     var conf = PZ.conferir(p1.org || { relatorios: {}, avisos: [] }, p1.geradores || []);
     p1.conf = conf;
     var linhas = conf.itens.map(function (it) {
@@ -687,7 +692,7 @@
     el.innerHTML = '<div class="tabela-wrap"><table class="tabela ax-tab ax-conf"><thead><tr><th></th><th>Instalação</th><th>Gerador</th><th>Relatório</th><th>XML grande</th><th>XMLs pequenos</th></tr></thead><tbody>' + linhas + fora + '</tbody></table></div>' +
       '<p class="dica">' + (p1.geradores ? prontos + ' de ' + conf.itens.length + ' geradores com arquivo.' + (faltam ? ' <b>Faltam ' + faltam + '</b>: baixe na CEMIG e coloque aqui.' : ' Todos os geradores da lista estão aqui.') : 'Coloque a lista de geradores para conferir se falta algum.') + '</p>' + avisos;
     var tem = p1.org && Object.keys(p1.org.relatorios).length > 0;
-    $('#ax1-salvar').disabled = !tem || !window.showDirectoryPicker; $('#ax1-usar').disabled = !tem;
+    $('#ax1-salvar').disabled = !tem || !window.showDirectoryPicker; $('#ax1-usar').disabled = !tem; $('#ax1-limpar-tudo').disabled = !p1.entradas.length;
   }
   function listaDaPasta() { return window.AuditoriaXMLPasta.arquivosDaPasta(p1.conf, window.JSZip); }
   function salvarNoComputador() {
