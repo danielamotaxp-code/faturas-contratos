@@ -35,7 +35,7 @@
   var AJUDA =
     '<div class="card ax-ajuda">' +
       '<div class="card-titulo"><span class="selo">?</span><h3>Como fazer a auditoria</h3></div>' +
-      '<p class="ax-sub-tit">Parte 1 – Montar a pasta do mês <span class="dica" style="margin:0">(pule se a pasta já estiver pronta)</span></p>' +
+      '<p class="ax-sub-tit">Parte 1 – Montar a pasta do dia <span class="dica" style="margin:0">(pule se a pasta já estiver pronta)</span></p>' +
       '<ol class="ax-simples">' +
         '<li>No <b>CEMIG Atende</b>, para cada gerador: escolha a instalação no topo → <b>Mini / Micro Geração Distribuída</b> → <b>Consulta Saldo GD</b> (o arquivo baixa sozinho).</li>' +
         '<li>Aqui, coloque a <b>lista de geradores</b> e <b>todos os arquivos baixados</b>, do jeito que vieram.</li>' +
@@ -45,7 +45,7 @@
       '<ol class="ax-simples">' +
         '<li>Antes, gere a planilha do mês na aba <b>Contratos sem Faturas</b> ou <b>Faturas Pendentes</b>.</li>' +
         '<li>Aqui, escolha em cima a auditoria (<b>Contratos sem Faturas</b> ou <b>Faturas Pendentes</b>) e <b>escolha a planilha gerada</b> na lista. A planilha do gateway que foi enviada junto já é usada para a Legenda 2; se tiver uma exportação mais nova do gateway, coloque no campo opcional.</li>' +
-        '<li><b>Escolha a pasta do mês</b> (ou use a que você montou na Parte 1) e confira a data em que os XMLs foram baixados.</li>' +
+        '<li><b>Escolha a pasta dos XMLs</b> (ou use a que você montou na Parte 1) e confira a data em que eles foram baixados.</li>' +
         '<li><b>Clique em Gerar auditoria.</b></li>' +
       '</ol>' +
       '<p class="ax-simples-fim">Pronto: a plataforma confere nos XMLs se cada cliente recebeu energia (Contratos sem Faturas: o mês e o seguinte; Faturas Pendentes: só o mês), pinta a Legenda 1 nas colunas novas e a Legenda 2 nas colunas do cliente, e gera um <b>Excel</b> com a nota da data dos XMLs. Ele fica salvo em <b>Auditorias salvas</b>, lá embaixo.</p>' +
@@ -57,18 +57,18 @@
       'Esta aba procura cada um desses clientes nos arquivos XML que baixamos da CEMIG e mostra se ele recebeu energia, de qual gerador, em qual arquivo e quanto (kWh). ' +
       'A regra da empresa é: <b>se teve injeção no mês de referência, tem que ter no mês seguinte</b>; se não teve, precisamos descobrir por quê. A auditoria aponta quem são; a investigação do motivo vem depois.</p>' +
 
-      '<h4>Parte 1 – Montar a pasta do mês</h4>' +
+      '<h4>Parte 1 – Montar a pasta do dia</h4><p>A CEMIG atualiza os arquivos todo dia: dá para montar uma pasta nova a cada dia, com o nome do dia em que os arquivos foram baixados (ex.: "Auditoria XML - 02-12-2026"). Na Parte 2, essa data entra sozinha em "XMLs baixados em".</p>' +
       '<ul>' +
         '<li><b>Lista de geradores:</b> a planilha que a Ytala envia (colunas <b>Número instalação</b> e <b>Gerador</b>). Ela fica salva na plataforma; só precisa enviar de novo quando mudar algum gerador.</li>' +
         '<li><b>Arquivos da CEMIG:</b> no CEMIG Atende, com o acesso da cooperativa, escolha no topo a instalação de cada gerador, clique em Mini / Micro Geração Distribuída e depois em Consulta Saldo GD. Coloque aqui todos os arquivos baixados, sem descompactar e sem renomear.</li>' +
         '<li>A plataforma descobre de qual gerador é cada arquivo pela <b>instalação do gerador escrita dentro do Relatório GD</b> e mostra uma tabela: ✔ para quem já tem arquivo e ⚠ <b>Falta baixar</b> para quem falta. Arquivo de um gerador que não está na lista aparece como "Gerador não está na lista".</li>' +
-        '<li><b>Salvar a pasta no computador</b> (Chrome/Edge): você escolhe onde, e a plataforma cria a pasta "Auditoria XML - MÊS ANO" com uma pasta "instalação - nome" para cada gerador e, dentro, a pasta do relatório com o zip e os XMLs de cada dia – igual à que era feita à mão. <b>Usar na auditoria</b> leva a pasta direto para a Parte 2.</li>' +
+        '<li><b>Salvar a pasta no computador</b> (Chrome/Edge): você escolhe onde, e a plataforma cria a pasta "Auditoria XML - DD-MM-AAAA" (dia em que os arquivos foram baixados) com uma pasta "instalação - nome" para cada gerador e, dentro, a pasta do relatório com o zip e os XMLs de cada dia – igual à que era feita à mão. <b>Usar na auditoria</b> leva a pasta direto para a Parte 2.</li>' +
       '</ul>' +
       '<h4>O que você precisa ter antes (Parte 2)</h4>' +
       '<ol>' +
         '<li><b>A planilha gerada do mês</b>, na aba <b>Contratos sem Faturas</b> ou <b>Faturas Pendentes</b> da plataforma. Ela já guarda a planilha do gateway de pagamento enviada junto, usada na Legenda 2. Também dá para escolher um arquivo do Excel com a coluna <b>Instalação</b>.</li>' +
         '<li><b>A pasta com os XMLs do mês, no seu computador</b>, organizada assim:' +
-          '<pre class="ax-pre">Auditoria XML - OUT 2026\n├── 3000367960 - EMPREENDIMENTOS MAIA MARQUES LTDA   ← uma pasta para cada GERADOR (instalação - nome)\n│   └── 5025572026                                  ← pasta com o número do relatório\n│       ├── 5025572026.zip                          ← XML GRANDE (Relatório GD, fica dentro do zip)\n│       ├── 5025572026_20261031.xml                 ← XMLs PEQUENOS (faturas emitidas em cada dia)\n│       ├── 5025572026_20261103.xml\n│       └── …\n├── 3002032319 - Patricia das Dores Lopes\n│   └── …\n└── …</pre>' +
+          '<pre class="ax-pre">Auditoria XML - 02-12-2026\n├── 3000367960 - EMPREENDIMENTOS MAIA MARQUES LTDA   ← uma pasta para cada GERADOR (instalação - nome)\n│   └── 5025572026                                  ← pasta com o número do relatório\n│       ├── 5025572026.zip                          ← XML GRANDE (Relatório GD, fica dentro do zip)\n│       ├── 5025572026_20261031.xml                 ← XMLs PEQUENOS (faturas emitidas em cada dia)\n│       ├── 5025572026_20261103.xml\n│       └── …\n├── 3002032319 - Patricia das Dores Lopes\n│   └── …\n└── …</pre>' +
           'Não precisa descompactar o zip: a plataforma lê o Relatório GD direto de dentro dele.</li>' +
         '<li>Usar o <b>Google Chrome</b> ou o <b>Microsoft Edge</b> (são os navegadores que deixam o site ler uma pasta do computador).</li>' +
       '</ol>' +
@@ -80,7 +80,7 @@
         '<li><b>Nome da planilha e mês de referência:</b> o nome vem preenchido com o nome da planilha, e a plataforma lê dele o mês (ex.: "OUT 2026" → outubro/2026). ' +
           '<b>Se a planilha não tiver nome</b> ou estiver com um nome diferente, escreva o nome certo no campo (ex.: "Contratos Pendentes OUT 2026"). ' +
           'Confira sempre o <b>mês de referência</b> ao lado: é ele que vale. Embaixo aparece quais períodos de uso serão conferidos.</li>' +
-        '<li><b>Pasta:</b> clique em <b>📁 Escolher pasta</b> e selecione a pasta do mês (a que tem as pastas dos geradores dentro). ' +
+        '<li><b>Pasta:</b> clique em <b>📁 Escolher pasta</b> e selecione a pasta dos XMLs (a que tem as pastas dos geradores dentro). ' +
           'O navegador pergunta se o site pode ver os arquivos: clique em <b>Ver arquivos</b> / <b>Permitir</b>. <b>Os arquivos não são enviados para lugar nenhum</b>: são lidos aqui na sua tela. ' +
           'Aparece uma tabela com cada gerador, o número do relatório, se o zip foi encontrado e quantos XMLs pequenos ele tem. Se aparecer <b>"falta o zip"</b>, confira a pasta daquele gerador.</li>' +
         '<li><b>Gerar auditoria:</b> a plataforma lê arquivo por arquivo (mostra o andamento), cruza com a planilha e monta o Excel. Leva poucos segundos. ' +
@@ -136,7 +136,7 @@
         '<li><b>"Escolher pasta" não abre a pasta:</b> use o Chrome ou o Edge.</li>' +
         '<li><b>"Não encontrei uma aba com a coluna Instalação":</b> a planilha precisa ter uma coluna chamada Instalação.</li>' +
         '<li><b>A planilha gerada não aparece na lista:</b> gere primeiro na aba Contratos sem Faturas ou Faturas Pendentes, ou escolha o arquivo do Excel.</li>' +
-        '<li><b>"Não encontrei nenhum XML grande":</b> a pasta escolhida não tem os zips dos geradores. Confira se escolheu a pasta do mês certa.</li>' +
+        '<li><b>"Não encontrei nenhum XML grande":</b> a pasta escolhida não tem os zips dos geradores. Confira se escolheu a pasta certa.</li>' +
         '<li><b>Mês errado:</b> corrija o mês de referência no passo 2 antes de gerar.</li>' +
       '</ul>' +
       '</details>' +
@@ -163,7 +163,7 @@
             '<div class="filtros"><input type="text" id="ax-nome" class="campo campo-link" placeholder="Nome da planilha (ex.: Contratos Pendentes OUT 2026)">' +
             '<label class="ax-check" style="margin:0">Mês de referência <input type="month" id="ax-mes" class="campo" style="width:auto"></label></div>' +
             '<div class="dica" id="ax-mes-dica"></div></div></div>' +
-          '<div class="ax-passo"><div class="ax-num">3</div><div class="ax-corpo"><b>Pasta dos XMLs do mês</b> <span class="dica" style="margin:0">(ex.: "Auditoria XML - OUT 2026", com uma pasta para cada gerador)</span>' +
+          '<div class="ax-passo"><div class="ax-num">3</div><div class="ax-corpo"><b>Pasta dos XMLs</b> <span class="dica" style="margin:0">(ex.: "Auditoria XML - 02-12-2026", com uma pasta para cada gerador)</span>' +
             '<div class="filtros" style="margin-top:6px"><button class="btn" type="button" id="ax-pasta">📁 Escolher pasta</button><span class="dica" id="ax-pasta-nome" style="margin:0"></span></div>' +
             '<input type="file" id="ax-pasta-input" webkitdirectory directory multiple hidden>' +
             '<div class="filtros" style="margin-top:6px"><label class="ax-check" style="margin:0">XMLs baixados em <input type="date" id="ax-data-xml" class="campo" style="width:auto"></label>' +
@@ -319,6 +319,7 @@
 
   /* ---------------- pasta ---------------- */
   function escolherPasta() {
+    est.dataPasta = null;
     if (!window.showDirectoryPicker) { $('#ax-pasta-input').click(); return; }
     window.showDirectoryPicker({ id: 'auditoria-xml', mode: 'read' }).then(function (h) {
       est.pastaNome = h.name; $('#ax-pasta-nome').textContent = 'Lendo a lista de arquivos…';
@@ -340,6 +341,7 @@
     }).catch(function (e) { if (e && e.name === 'AbortError') return; $('#ax-pasta-nome').textContent = 'Não consegui abrir a pasta: ' + (e && e.message || e); });
   }
   function usarListaInput(files) {
+    est.dataPasta = null; est.pastaNome = '';
     var lista = [];
     Array.prototype.forEach.call(files || [], function (f) {
       var p = (f.webkitRelativePath || f.name).split('/'); if (!est.pastaNome && p.length > 1) est.pastaNome = p[0];
@@ -359,12 +361,14 @@
     est.arquivos = lista; est.grupos = grupos;
     var zips = lista.filter(function (a) { return a.zip; });
     Promise.all(zips.map(function (a) { return a.obter().then(function (f) { return f.lastModified || 0; }).catch(function () { return 0; }); })).then(function (ts) {
+      if (est.dataPasta) { $('#ax-data-xml').value = est.dataPasta; podeGerar(); return; } // a data do nome da pasta vale mais
       var t = Math.max.apply(null, [0].concat(ts)); if (!t) return;
       var d = new Date(t), p2 = function (x) { return ('0' + x).slice(-2); };
       $('#ax-data-xml').value = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); podeGerar();
     });
     var ks = Object.keys(grupos).sort();
-    var mes = AX.mesDoTexto(est.pastaNome);
+    var dn = /\b(\d{2})[-\/.](\d{2})[-\/.](20\d{2})\b/.exec(est.pastaNome || ''), mes = dn ? null : AX.mesDoTexto(est.pastaNome);
+    if (dn) est.dataPasta = dn[3] + '-' + dn[2] + '-' + dn[1];
     if (mes && !AX.mesDoTexto($('#ax-nome').value)) { $('#ax-mes').value = mes; atualizarDicaMes(); }
     $('#ax-pasta-nome').innerHTML = '<b>' + esc(est.pastaNome) + '</b>: ' + n(lista.length) + ' arquivos em ' + ks.length + ' pasta(s) de gerador.' +
       (mes && mes !== $('#ax-mes').value && AX.mesDoTexto($('#ax-nome').value) ? ' <span class="erro">O nome da pasta indica ' + AX.rotCurto(mes) + ', e o mês escolhido é ' + AX.rotCurto($('#ax-mes').value) + '.</span>' : '');
@@ -551,11 +555,11 @@
   }
 
 
-  /* ================= Parte 1: montar a pasta do mês ================= */
+  /* ================= Parte 1: montar a pasta do dia ================= */
   var PARTE1 =
     '<div class="card" style="margin-top:14px" id="ax-p1">' +
-      '<div class="card-titulo"><span class="selo">1</span><h2>Parte 1 – Montar a pasta do mês (arquivos da CEMIG)</h2></div>' +
-      '<p class="ajuda">Se a pasta do mês já está pronta no computador, pule para a <b>Parte 2</b>.</p>' +
+      '<div class="card-titulo"><span class="selo">1</span><h2>Parte 1 – Montar a pasta do dia (arquivos da CEMIG)</h2></div>' +
+      '<p class="ajuda">Se a pasta já está pronta no computador, pule para a <b>Parte 2</b>.</p>' +
       '<p class="ax-sub-tit">No site da CEMIG:</p>' +
       '<ol class="ax-simples">' +
         '<li>Entre no <b>CEMIG Atende</b> com o acesso da cooperativa.</li>' +
@@ -565,8 +569,8 @@
       '</ol>' +
       '<p class="ax-sub-tit">Aqui na plataforma:</p>' +
       '<div class="ax-passos">' +
-        '<div class="ax-passo"><div class="ax-num">a</div><div class="ax-corpo"><b>Mês da pasta</b>' +
-          '<div class="filtros"><input type="month" id="ax1-mes" class="campo" style="width:auto"><span class="dica" id="ax1-mes-dica" style="margin:0"></span></div></div></div>' +
+        '<div class="ax-passo"><div class="ax-num">a</div><div class="ax-corpo"><b>Dia em que os arquivos foram baixados</b> <span class="dica" style="margin:0">(pode montar uma pasta por dia)</span>' +
+          '<div class="filtros"><input type="date" id="ax1-mes" class="campo" style="width:auto"><span class="dica" id="ax1-mes-dica" style="margin:0"></span></div></div></div>' +
         '<div class="ax-passo"><div class="ax-num">b</div><div class="ax-corpo"><b>Lista de geradores</b> <span class="dica" style="margin:0">(planilha com as colunas Número instalação e Gerador)</span>' +
           '<div class="filtros" style="margin-top:6px"><input type="file" id="ax1-ger-arq" accept=".xlsx,.xls,.csv"></div>' +
           '<div class="dica" id="ax1-ger-info">Carregando a última lista salva…</div></div></div>' +
@@ -582,10 +586,11 @@
     '</div>';
 
   var p1 = { geradores: null, gerInfo: '', org: null, conf: null, entradas: [] };
-  function nomePastaMes() { return 'Auditoria XML - ' + AX.rotCurto($('#ax1-mes').value || mesPadrao()).replace('/', ' '); }
+  function diaHoje() { var d = hoje(), p = function (x) { return ('0' + x).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function nomePastaMes() { var d = ($('#ax1-mes').value || diaHoje()).split('-'); return 'Auditoria XML - ' + d[2] + '-' + d[1] + '-' + d[0]; }
   function iniciarParte1() {
-    $('#ax1-mes').value = mesPadrao(); dicaP1();
-    $('#ax1-mes').addEventListener('change', function () { dicaP1(); if (this.value) { $('#ax-mes').value = this.value; atualizarDicaMes(); } });
+    $('#ax1-mes').value = diaHoje(); dicaP1();
+    $('#ax1-mes').addEventListener('change', dicaP1);
     $('#ax1-ger-arq').addEventListener('change', lerListaGeradores);
     $('#ax1-arqs').addEventListener('change', function () { receberArquivos(this.files); this.value = ''; });
     var zona = $('#ax1-soltar');
@@ -688,7 +693,7 @@
     listaDaPasta().then(function (lista) {
       est.pastaNome = nomePastaMes();
       usarArquivos(lista.map(function (a) { return { caminho: a.caminho, obter: function () { return Promise.resolve(a.dados instanceof Blob ? a.dados : new Blob([a.dados])); } }; }));
-      if ($('#ax1-mes').value) { $('#ax-mes').value = $('#ax1-mes').value; atualizarDicaMes(); }
+      if ($('#ax1-mes').value) { est.dataPasta = $('#ax1-mes').value; $('#ax-data-xml').value = $('#ax1-mes').value; podeGerar(); }
       $('#ax1-msg').textContent = '✔ Pasta enviada para a Parte 2.';
       var alvo = $('#ax-pasta'); if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
