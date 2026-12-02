@@ -321,7 +321,16 @@
       var gx = null;
       if (um) {
         gx = { cons: 0, rec: 0, comp: 0, salAnt: 0, sal: 0, tem: false, fCons: null, fTot: null, fMes: '' };
-        b.forEach(function (x) { if (x.l.uso === ref) { gx.tem = true; gx.cons += x.l.cons || 0; gx.rec += x.l.rec; gx.comp += x.l.comp || 0; gx.salAnt += x.l.salAnt || 0; gx.sal += x.l.sal || 0; } });
+        // Consumo, compensação e saldos são do CLIENTE e se repetem iguais no relatório de cada gerador: soma os postos de um gerador e pega o maior entre os geradores.
+        // A injeção recebida é de cada gerador: soma tudo.
+        var porG = {};
+        b.forEach(function (x) {
+          if (x.l.uso !== ref) return;
+          gx.tem = true; gx.rec += x.l.rec;
+          var g = porG[x.ger + '|' + x.rel] = porG[x.ger + '|' + x.rel] || { cons: 0, comp: 0, salAnt: 0, sal: 0 };
+          g.cons += x.l.cons || 0; g.comp += x.l.comp || 0; g.salAnt += x.l.salAnt || 0; g.sal += x.l.sal || 0;
+        });
+        Object.keys(porG).forEach(function (k) { ['cons', 'comp', 'salAnt', 'sal'].forEach(function (c) { gx[c] = Math.max(gx[c], porG[k][c]); }); });
         var fm = ss.filter(function (x) { return String(x.f.mes).toUpperCase() === A; })[0];
         if (fm) { gx.fCons = fm.f.consumo; gx.fTot = r2(fm.f.tot); gx.fMes = fm.f.mes; gx.fKwh = fm.f.kwh; }
         ['cons', 'rec', 'comp', 'salAnt', 'sal'].forEach(function (c) { gx[c] = r2(gx[c]); });
