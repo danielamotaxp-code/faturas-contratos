@@ -652,9 +652,9 @@
             '<button class="btn" type="button" id="ax1-auto-parar" hidden>Parar</button></div>' +
           '<div class="dica" id="ax1-auto-prog"></div><div id="ax1-auto-erros"></div>' +
           '<details class="dica" style="margin-top:6px"><summary>Como instalar a extensão (uma vez por computador)</summary><ol>' +
-            '<li><a href="assets/extensao-cemig.zip" download>Baixe a extensão</a> e descompacte o arquivo numa pasta que não vai ser apagada (ex.: Documentos › Extensão CEMIG).</li>' +
+            '<li>Clique em <button class="btn" type="button" id="ax1-ext-salvar">📁 Salvar a extensão no computador</button> e escolha onde guardar (ex.: <b>Documentos</b>). A plataforma cria lá a pasta <b>wisecoop-xmls-cemig</b>, já pronta, sem precisar descompactar. <span class="dica" style="margin:0">(Se o botão não funcionar no seu navegador, <a href="assets/extensao-cemig.zip" download>baixe o zip</a> e descompacte.)</span> <span class="dica" id="ax1-ext-msg" style="margin:0"></span></li>' +
             '<li>No Chrome, abra <b>chrome://extensions</b> (copie e cole na barra de endereço) e ligue o <b>Modo do desenvolvedor</b> (canto superior direito).</li>' +
-            '<li>Clique em <b>Carregar sem compactação</b> e escolha a pasta que você descompactou. Vai aparecer "Wisecoop – XMLs da CEMIG".</li>' +
+            '<li>Clique em <b>Carregar sem compactação</b> e escolha a pasta <b>wisecoop-xmls-cemig</b>. Vai aparecer "Wisecoop – XMLs da CEMIG". Não apague essa pasta depois: o Chrome usa a extensão a partir dela.</li>' +
             '<li>Volte para esta página e recarregue (F5). Aqui em cima vai aparecer "Extensão instalada".</li></ol>' +
             '<p>A extensão só funciona no Cemig Atende e nesta plataforma. Ela não guarda senha: o login é sempre feito por você, na aba da CEMIG.</p></details>' +
         '</div></div>' +
@@ -766,6 +766,7 @@
     window.addEventListener('message', function (e) { if (e.source === window && e.data && e.data.de === 'ext-cemig') tratarExt(e.data); });
     $('#ax1-auto-abrir').addEventListener('click', function () { extMsg({ acao: 'abrir' }); });
     $('#ax1-auto-baixar').addEventListener('click', baixarAuto);
+    $('#ax1-ext-salvar').addEventListener('click', salvarExtensao);
     $('#ax1-auto-parar').addEventListener('click', function () { extMsg({ acao: 'parar' }); $('#ax1-auto-prog').textContent = 'Parando depois do gerador atual…'; });
     setTimeout(checarExt, 300);
   }
@@ -809,6 +810,22 @@
     } else if (m.acao === 'erro') {
       prog.innerHTML = '<span class="erro">' + esc(m.msg) + '</span>';
     }
+  }
+  /** Grava a extensão já descompactada numa pasta escolhida (Chrome/Edge), para "Carregar sem compactação". */
+  var ARQS_EXT = ['manifest.json', 'background.js', 'ponte.js', 'icone.png'];
+  function salvarExtensao() {
+    var msg = $('#ax1-ext-msg');
+    if (!window.showDirectoryPicker) { msg.innerHTML = 'Seu navegador não permite criar pastas: use o link do zip ao lado.'; return; }
+    window.showDirectoryPicker({ id: 'extensao-cemig', mode: 'readwrite', startIn: 'documents' }).then(function (destino) {
+      msg.textContent = 'Salvando…';
+      return destino.getDirectoryHandle('wisecoop-xmls-cemig', { create: true }).then(function (pasta) {
+        return ARQS_EXT.reduce(function (p, nome) {
+          return p.then(function () { return fetch('extensao-cemig/' + nome + '?v=' + Date.now(), { cache: 'no-store' }); })
+            .then(function (r) { if (!r.ok) throw new Error('não consegui baixar ' + nome); return r.blob(); })
+            .then(function (b) { return pasta.getFileHandle(nome, { create: true }).then(function (fh) { return fh.createWritable().then(function (w) { return w.write(b).then(function () { return w.close(); }); }); }); });
+        }, Promise.resolve());
+      }).then(function () { msg.innerHTML = '✔ Pasta <b>wisecoop-xmls-cemig</b> criada em "' + esc(destino.name) + '". Agora siga os passos 2 e 3.'; });
+    }).catch(function (e) { if (e && e.name === 'AbortError') { msg.textContent = ''; return; } msg.innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   }
   function baixarAuto() {
     if (!p1.geradores || !p1.geradores.length) { $('#ax1-auto-prog').textContent = 'Coloque a lista de geradores (passo b) primeiro.'; return; }
