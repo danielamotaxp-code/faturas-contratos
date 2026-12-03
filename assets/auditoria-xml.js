@@ -584,9 +584,7 @@
     if (!um) c.push(['Injeção em ' + B + ' (uso ' + usoDe(proximoMes(mes)) + ')', 'C', 14, 'segTem'], ['Recebimento ' + B + ' (kWh)', 'C', 14, 'segKwh']);
     (um ? [A] : [A, B]).forEach(function (M, i) {
       c.push(['Gerar fatura de ' + M + ' com os valores do XML? (o XML tem injeção ou saldo em ' + M + ' e não há fatura de ' + M + ' no sistema)', 'G', 20, 'x' + i + 'Gerar'],
-        ['XML grande – Consumo ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Cons'], ['XML grande – Injeção recebida ' + M + ' (kWh) – só dos geradores da pasta', 'G', 15, 'x' + i + 'Rec'],
-        ['Injeção total de ' + M + ' (kWh) – pela conta do saldo: saldo atual − saldo anterior + compensado', 'G', 16, 'x' + i + 'InjTot'],
-        ['⚠ Aviso ' + M + ' – recebe de gerador fora da lista?', 'G', 30, 'x' + i + 'Fora', 1],
+        ['XML grande – Consumo ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Cons'], ['XML grande – Injeção recebida ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Rec'],
         ['XML grande – Energia compensada ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Comp'], ['XML grande – Saldo anterior ' + M + ' (kWh)', 'G', 13, 'x' + i + 'SalAnt'], ['XML grande – Saldo atual ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Sal'],
         ['XML pequeno – Consumo na fatura CEMIG de ' + M + ' (kWh)', 'G', 14, 'x' + i + 'FCons'], ['XML pequeno – Energia compensada na fatura CEMIG de ' + M + ' (kWh)', 'G', 14, 'x' + i + 'FKwh'],
         ['XML pequeno – Valor da fatura CEMIG de ' + M + ' (R$)', 'G', 14, 'x' + i + 'FTot']);
@@ -611,8 +609,8 @@
       _x: (r.gxs || []).reduce(function (o, g, i) {
         o['x' + i + 'Gerar'] = g.gerar;
         o['x' + i + 'Cons'] = g.tem ? g.cons : '—'; o['x' + i + 'Rec'] = g.tem ? g.rec : '—';
-        o['x' + i + 'InjTot'] = g.injTot != null ? g.injTot : (g.aberto ? 'mês ainda não fechado' : '—');
-        o['x' + i + 'Fora'] = g.fora ? '⚠ Sim: ' + br0(g.fora) + ' kWh vieram de gerador que não está na lista (a pasta só tem ' + br0(g.rec) + ' de ' + br0(g.injTot) + ' kWh). Para gerar a fatura, use a injeção total.' : (g.injTot != null ? 'Não' : '—'); o['x' + i + 'Comp'] = g.tem ? g.comp : '—';
+        // aviso pequeno: a célula da injeção fica laranja e ganha uma nota (triângulo vermelho no canto) quando parte veio de gerador fora da lista
+        if (g.fora) o['_aviso_x' + i + 'Rec'] = '⚠ Recebe de gerador fora da lista: +' + br0(g.fora) + ' kWh. A pasta tem só ' + br0(g.rec) + ' kWh, mas pela conta do saldo (saldo atual − saldo anterior + compensado) a injeção total do mês foi ' + br0(g.injTot) + ' kWh. Para gerar a fatura, use a injeção total, a compensação e o saldo do XML.'; o['x' + i + 'Comp'] = g.tem ? g.comp : '—';
         o['x' + i + 'SalAnt'] = g.tem ? g.salAnt : '—'; o['x' + i + 'Sal'] = g.tem ? (g.aberto ? 'mês ainda não fechado no XML' : g.sal) : '—';
         o['x' + i + 'FCons'] = g.fCons != null ? g.fCons : '—'; o['x' + i + 'FKwh'] = g.fCons != null ? g.fKwh : '—'; o['x' + i + 'FTot'] = g.fTot != null ? g.fTot : '—';
         return o;
@@ -667,7 +665,7 @@
     R.push([]); var hL3 = R.length; R.push(['Legenda 3 – Ouvidoria indicada', 'Coluna A da aba ' + abaDados, 'Quantidade']);
     var c3 = res.contagem3 || {}, cor3r = {}; LEGENDA3.forEach(function (x) { cor3r[x.nome] = x.cor; });
     Object.keys(c3).sort(function (a, b) { return c3[b] - c3[a]; }).forEach(function (k3) { corR[R.length] = cor3r[k3] || 'FFE699'; R.push([k3, '', c3[k3]]); });
-    if (res.fora) { R.push([]); corR[R.length] = 'FFC000'; R.push(['⚠ Recebem de gerador fora da lista', 'A injeção total do mês (pela conta do saldo) é maior que a soma dos geradores da pasta: parte da energia veio de um gerador que não está na lista. Filtre a coluna "⚠ Aviso" na aba ' + abaDados + '. Para gerar a fatura, use a injeção total, a compensação e o saldo do XML.', res.fora]); }
+    if (res.fora) { R.push([]); corR[R.length] = 'FFC000'; R.push(['⚠ Recebem de gerador fora da lista', 'Parte da energia veio de um gerador que não está na lista (pela conta do saldo, a injeção do mês foi maior que a soma dos geradores da pasta). Na aba ' + abaDados + ', a célula "Injeção recebida" desses clientes fica laranja, com uma nota (passe o mouse) dizendo quanto veio de fora.', res.fora]); }
     R.push([]); var hG = R.length; R.push(['Gerador onde a instalação foi encontrada', '', 'Instalações']);
     Object.keys(res.porGerador).sort(function (a, b) { return res.porGerador[b] - res.porGerador[a]; }).forEach(function (g) { R.push([g, '', res.porGerador[g]]); });
     R.push([]); var hP = R.length; R.push(['Arquivos lidos (pasta do gerador \\ relatório)', 'Linhas no XML grande / faturas no XML pequeno', 'Arquivos']);
@@ -783,10 +781,11 @@
       cols.forEach(function (cdef, j) {
         var v = vals[cdef[3]];
         var cel = typeof v === 'number' ? { t: 'n', v: v, z: '#,##0.00' } : { t: 's', v: v == null ? '' : v };
-        var ger = (/Gerar$/.test(cdef[3]) && v === 'Sim') || (/Fora$/.test(cdef[3]) && /^⚠/.test(String(v)));
-        var fundo = cdef[1] === 'L' ? 'FCE4D6' : cdef[1] === 'O' ? 'FBE5D6' : cdef[1] === 'G' ? (/Fora$/.test(cdef[3]) && ger ? 'FFC000' : ger ? 'C6ACD9' : 'EDE3F5') : cor;
+        var ger = /Gerar$/.test(cdef[3]) && v === 'Sim', aviso = vals['_aviso_' + cdef[3]];
+        var fundo = cdef[1] === 'L' ? 'FCE4D6' : cdef[1] === 'O' ? 'FBE5D6' : cdef[1] === 'G' ? (aviso ? 'FFC000' : ger ? 'C6ACD9' : 'EDE3F5') : cor;
         cel.s = { fill: { patternType: 'solid', fgColor: { rgb: fundo } }, border: BORDAS, font: { bold: j === 0 || ger },
           alignment: { horizontal: cdef[4] ? 'left' : 'center', vertical: 'center', wrapText: true } };
+        if (aviso) { cel.c = [{ a: 'Auditoria XML', t: aviso }]; cel.c.hidden = true; }
         ws[enc({ r: r, c: O + nOrig + j })] = cel;
         if (typeof v === 'string') nl = Math.max(nl, v.split('\n').length);
       });
