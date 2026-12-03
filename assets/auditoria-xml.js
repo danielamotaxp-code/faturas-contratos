@@ -442,7 +442,11 @@
     var fm = ss.filter(function (x) { return String(x.f.mes).toUpperCase() === rot; })[0];
     if (fm) { gx.fCons = fm.f.consumo; gx.fTot = r2(fm.f.tot); gx.fMes = fm.f.mes; gx.fKwh = fm.f.kwh; }
     ['cons', 'rec', 'comp', 'salAnt', 'sal'].forEach(function (c) { gx[c] = r2(gx[c]); });
-    gx.injecao = !gx.aberto && (gx.rec > 0 || gx.sal > 0); // mês ainda não fechado no XML: não dá para gerar a fatura com os valores do XML
+    gx.injecao = !gx.aberto && (gx.rec > 0 || gx.sal > 0);
+    // Injeção total do mês pela conta do saldo (saldo atual − saldo anterior + compensado). Se for bem maior que a soma
+    // dos geradores da pasta, o cliente recebe de algum gerador que não está na lista (a CEMIG soma tudo no saldo dele).
+    gx.injTot = gx.tem && !gx.aberto ? r2(gx.sal - gx.salAnt + gx.comp) : null;
+    gx.fora = gx.injTot != null && gx.injTot - gx.rec > Math.max(1, 0.02 * gx.injTot) ? r2(gx.injTot - gx.rec) : 0; // mês ainda não fechado no XML: não dá para gerar a fatura com os valores do XML
     gx.sistema = fatsSis ? fatsSis.some(function (f) { return f.mes === mm; }) : null;
     gx.sis = fatsSis ? fatsSis.filter(function (f) { return f.mes === mm; }).sort(function (x, y) { return y.inj - x.inj; })[0] || null : null;
     gx.gerar = gx.aberto ? 'Não – o XML ainda não tem ' + rot + ' fechado (consumo e saldo)' : !gx.injecao ? 'Não' : (gx.sistema ? 'Não – já tem fatura de ' + rot + ' no sistema' : 'Sim');
@@ -562,7 +566,8 @@
     Object.keys(porPasta).sort().forEach(function (k2) { estat.push({ pasta: k2, linhas: porPasta[k2].linhas, faturas: porPasta[k2].faturas, arquivos: porPasta[k2].arquivos }); });
     return { mes: mes, plan: plan, resultados: resultados, contagem: cont, subAmarelo: sub, porGerador: porGer, pastas: estat,
       auditadas: cont.verde + cont.azul + cont.amarelo + cont.vermelho, textos: T, tipo: tipo, classes: um ? ['verde', 'amarelo', 'vermelho'] : ['verde', 'azul', 'amarelo', 'vermelho'],
-      contagem2: gw ? cont2 : null, contagem3: cont3, gatewayNome: opcoes.gatewayNome || '', dataXml: opcoes.dataXml || '' };
+      contagem2: gw ? cont2 : null, contagem3: cont3,
+      fora: resultados.filter(function (r) { return r && r.gxs && r.gxs.some(function (g) { return g.fora; }); }).length, gatewayNome: opcoes.gatewayNome || '', dataXml: opcoes.dataXml || '' };
   }
 
   /* ---------------- Excel ---------------- */
@@ -579,7 +584,9 @@
     if (!um) c.push(['Injeção em ' + B + ' (uso ' + usoDe(proximoMes(mes)) + ')', 'C', 14, 'segTem'], ['Recebimento ' + B + ' (kWh)', 'C', 14, 'segKwh']);
     (um ? [A] : [A, B]).forEach(function (M, i) {
       c.push(['Gerar fatura de ' + M + ' com os valores do XML? (o XML tem injeção ou saldo em ' + M + ' e não há fatura de ' + M + ' no sistema)', 'G', 20, 'x' + i + 'Gerar'],
-        ['XML grande – Consumo ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Cons'], ['XML grande – Injeção recebida ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Rec'],
+        ['XML grande – Consumo ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Cons'], ['XML grande – Injeção recebida ' + M + ' (kWh) – só dos geradores da pasta', 'G', 15, 'x' + i + 'Rec'],
+        ['Injeção total de ' + M + ' (kWh) – pela conta do saldo: saldo atual − saldo anterior + compensado', 'G', 16, 'x' + i + 'InjTot'],
+        ['⚠ Aviso ' + M + ' – recebe de gerador fora da lista?', 'G', 30, 'x' + i + 'Fora', 1],
         ['XML grande – Energia compensada ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Comp'], ['XML grande – Saldo anterior ' + M + ' (kWh)', 'G', 13, 'x' + i + 'SalAnt'], ['XML grande – Saldo atual ' + M + ' (kWh)', 'G', 13, 'x' + i + 'Sal'],
         ['XML pequeno – Consumo na fatura CEMIG de ' + M + ' (kWh)', 'G', 14, 'x' + i + 'FCons'], ['XML pequeno – Energia compensada na fatura CEMIG de ' + M + ' (kWh)', 'G', 14, 'x' + i + 'FKwh'],
         ['XML pequeno – Valor da fatura CEMIG de ' + M + ' (R$)', 'G', 14, 'x' + i + 'FTot']);
@@ -603,7 +610,9 @@
       pKwh: um(p.map(function (x) { return x.kwh; })), pRs: um(p.map(function (x) { return x.rs; })), pTot: um(p.map(function (x) { return x.tot; })), pNf: um(p.map(function (x) { return x.nf; })),
       _x: (r.gxs || []).reduce(function (o, g, i) {
         o['x' + i + 'Gerar'] = g.gerar;
-        o['x' + i + 'Cons'] = g.tem ? g.cons : '—'; o['x' + i + 'Rec'] = g.tem ? g.rec : '—'; o['x' + i + 'Comp'] = g.tem ? g.comp : '—';
+        o['x' + i + 'Cons'] = g.tem ? g.cons : '—'; o['x' + i + 'Rec'] = g.tem ? g.rec : '—';
+        o['x' + i + 'InjTot'] = g.injTot != null ? g.injTot : (g.aberto ? 'mês ainda não fechado' : '—');
+        o['x' + i + 'Fora'] = g.fora ? '⚠ Sim: ' + br0(g.fora) + ' kWh vieram de gerador que não está na lista (a pasta só tem ' + br0(g.rec) + ' de ' + br0(g.injTot) + ' kWh). Para gerar a fatura, use a injeção total.' : (g.injTot != null ? 'Não' : '—'); o['x' + i + 'Comp'] = g.tem ? g.comp : '—';
         o['x' + i + 'SalAnt'] = g.tem ? g.salAnt : '—'; o['x' + i + 'Sal'] = g.tem ? (g.aberto ? 'mês ainda não fechado no XML' : g.sal) : '—';
         o['x' + i + 'FCons'] = g.fCons != null ? g.fCons : '—'; o['x' + i + 'FKwh'] = g.fCons != null ? g.fKwh : '—'; o['x' + i + 'FTot'] = g.fTot != null ? g.fTot : '—';
         return o;
@@ -658,6 +667,7 @@
     R.push([]); var hL3 = R.length; R.push(['Legenda 3 – Ouvidoria indicada', 'Coluna A da aba ' + abaDados, 'Quantidade']);
     var c3 = res.contagem3 || {}, cor3r = {}; LEGENDA3.forEach(function (x) { cor3r[x.nome] = x.cor; });
     Object.keys(c3).sort(function (a, b) { return c3[b] - c3[a]; }).forEach(function (k3) { corR[R.length] = cor3r[k3] || 'FFE699'; R.push([k3, '', c3[k3]]); });
+    if (res.fora) { R.push([]); corR[R.length] = 'FFC000'; R.push(['⚠ Recebem de gerador fora da lista', 'A injeção total do mês (pela conta do saldo) é maior que a soma dos geradores da pasta: parte da energia veio de um gerador que não está na lista. Filtre a coluna "⚠ Aviso" na aba ' + abaDados + '. Para gerar a fatura, use a injeção total, a compensação e o saldo do XML.', res.fora]); }
     R.push([]); var hG = R.length; R.push(['Gerador onde a instalação foi encontrada', '', 'Instalações']);
     Object.keys(res.porGerador).sort(function (a, b) { return res.porGerador[b] - res.porGerador[a]; }).forEach(function (g) { R.push([g, '', res.porGerador[g]]); });
     R.push([]); var hP = R.length; R.push(['Arquivos lidos (pasta do gerador \\ relatório)', 'Linhas no XML grande / faturas no XML pequeno', 'Arquivos']);
@@ -773,8 +783,8 @@
       cols.forEach(function (cdef, j) {
         var v = vals[cdef[3]];
         var cel = typeof v === 'number' ? { t: 'n', v: v, z: '#,##0.00' } : { t: 's', v: v == null ? '' : v };
-        var ger = /Gerar$/.test(cdef[3]) && v === 'Sim';
-        var fundo = cdef[1] === 'L' ? 'FCE4D6' : cdef[1] === 'O' ? 'FBE5D6' : cdef[1] === 'G' ? (ger ? 'C6ACD9' : 'EDE3F5') : cor;
+        var ger = (/Gerar$/.test(cdef[3]) && v === 'Sim') || (/Fora$/.test(cdef[3]) && /^⚠/.test(String(v)));
+        var fundo = cdef[1] === 'L' ? 'FCE4D6' : cdef[1] === 'O' ? 'FBE5D6' : cdef[1] === 'G' ? (/Fora$/.test(cdef[3]) && ger ? 'FFC000' : ger ? 'C6ACD9' : 'EDE3F5') : cor;
         cel.s = { fill: { patternType: 'solid', fgColor: { rgb: fundo } }, border: BORDAS, font: { bold: j === 0 || ger },
           alignment: { horizontal: cdef[4] ? 'left' : 'center', vertical: 'center', wrapText: true } };
         ws[enc({ r: r, c: O + nOrig + j })] = cel;
