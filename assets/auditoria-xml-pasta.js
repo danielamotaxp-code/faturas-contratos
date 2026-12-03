@@ -30,9 +30,18 @@
     var cab = matriz[h].map(norm);
     function col(re, nao) { for (var c = 0; c < cab.length; c++) if (re.test(cab[c]) && !(nao && nao.test(cab[c]))) return c; return -1; }
     var ci = col(/instala/), cn = col(/^gerador$/); if (cn < 0) cn = col(/gerador|usina|nome/, /apelido|instala|unidade/);
-    var ca = col(/apelido/), cs = col(/^sigla$/), cst = col(/^status$/), cu = col(/unidade consumidora|^uc$|n.? unidade/);
+    var ca = col(/apelido/), cs = col(/^sigla$/), cst = col(/^status$/), cu = col(/unidade ?consumidora|^uc$|n.? unidade/);
     var out = [], vistos = {};
+    // Planilha de ordem de pagamento (uma linha por gerador e mês): fica só com os geradores dos 2 meses mais recentes.
+    var cp = col(/^periodo$|^mes$|^mes de referencia$/), MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    function chavePer(v) { var m = /([a-z]+)\s*\/\s*(\d{4})/.exec(norm(v)); var k = m ? MESES.indexOf(m[1]) : -1; return k >= 0 ? m[2] + ('0' + (k + 1)).slice(-2) : ''; }
+    var corte = '';
+    if (cp >= 0) {
+      var pers = {}; matriz.slice(h + 1).forEach(function (l) { var k = chavePer(l[cp]); if (k) pers[k] = 1; });
+      var ord = Object.keys(pers).sort(); corte = ord.length > 1 ? ord[ord.length - 2] : (ord[0] || '');
+    }
     matriz.slice(h + 1).forEach(function (l) {
+      if (corte && chavePer(l[cp]) < corte) return;
       var inst = digitos(l[ci]); if (!inst || vistos[inst]) return; vistos[inst] = 1;
       out.push({ inst: inst, uc: cu >= 0 ? digitos(l[cu]) : '', nome: String(l[cn] == null ? '' : l[cn]).trim() || ('Gerador ' + inst),
         apelido: ca >= 0 ? String(l[ca] || '').trim() : '', sigla: cs >= 0 ? String(l[cs] || '').trim() : '', status: cst >= 0 ? String(l[cst] || '').trim() : '' });
@@ -95,9 +104,11 @@
         })).then(function (xmls) {
           if (temGd && !xmls.some(function (x) { return /<faturas/i.test(x.t.slice(0, 400)); })) return tratarZipGrande(nome, dados, origem);
           // 2) zip com tudo dentro (zip do relatório + XMLs do dia, em pastas ou não)
+          // Zip do Consulta Saldo GD: "Relatório_GD_<instalação>_<data>.xml" solto + pasta "<relatório>/" com o zip e as faturas: o XML solto é do mesmo relatório.
+          var relDentro = (ks.map(function (k) { return /^(\d{6,})\/\1\.zip$/i.exec(k); }).filter(Boolean)[0] || [])[1] || '';
           xmls.forEach(function (x) {
             var pai = x.k.split('/').slice(-2, -1)[0] || '';
-            tratarXml(x.k, x.t, origem, /^\d{6,}$/.test(pai) ? pai : relZip);
+            tratarXml(x.k, x.t, origem, /^\d{6,}$/.test(pai) ? pai : (relDentro || relZip));
           });
           return ks.filter(function (k) { return /\.zip$/i.test(k); }).reduce(function (p, k) {
             return p.then(function () { return z.files[k].async('uint8array'); }).then(function (b) {

@@ -628,7 +628,8 @@
     '<div class="card" style="margin-top:14px" id="ax-p1">' +
       '<div class="card-titulo"><span class="selo">1</span><h2>Parte 1 – Montar a pasta do dia (arquivos da CEMIG)</h2></div>' +
       '<p class="ajuda">Se a pasta já está pronta no computador, pule para a <b>Parte 2</b>.</p>' +
-      '<p class="ax-sub-tit">No site da CEMIG:</p>' +
+      '<p class="ax-sub-tit">Jeito automático (recomendado):</p><p class="ajuda" style="margin-top:0">Com a extensão <b>Wisecoop – XMLs da CEMIG</b> instalada, use o passo <b>c</b> abaixo: você faz o login no Cemig Atende e a plataforma baixa o arquivo de todos os geradores da lista sozinha.</p>' +
+      '<p class="ax-sub-tit">Jeito manual, no site da CEMIG:</p>' +
       '<ol class="ax-simples">' +
         '<li>Entre no <b>CEMIG Atende</b> com o acesso da cooperativa.</li>' +
         '<li>No topo da página, escolha a <b>instalação do gerador</b> (os geradores estão na lista abaixo).</li>' +
@@ -639,10 +640,25 @@
       '<div class="ax-passos">' +
         '<div class="ax-passo"><div class="ax-num">a</div><div class="ax-corpo"><b>Dia em que os arquivos foram baixados</b> <span class="dica" style="margin:0">(pode montar uma pasta por dia)</span>' +
           '<div class="filtros"><input type="date" id="ax1-mes" class="campo" style="width:auto"><span class="dica" id="ax1-mes-dica" style="margin:0"></span></div></div></div>' +
-        '<div class="ax-passo"><div class="ax-num">b</div><div class="ax-corpo"><b>Lista de geradores</b> <span class="dica" style="margin:0">(planilha com as colunas Número instalação e Gerador)</span>' +
+        '<div class="ax-passo"><div class="ax-num">b</div><div class="ax-corpo"><b>Lista de geradores</b> <span class="dica" style="margin:0">(a planilha de <b>ordem de pagamento</b> do sistema – pega os geradores dos 2 meses mais recentes – ou outra planilha com as colunas Instalação e Gerador)</span>' +
           '<div class="filtros" style="margin-top:6px"><input type="file" id="ax1-ger-arq" accept=".xlsx,.xls,.csv"></div>' +
           '<div class="dica" id="ax1-ger-info">Carregando a última lista salva…</div></div></div>' +
-        '<div class="ax-passo"><div class="ax-num">c</div><div class="ax-corpo"><b>Arquivos baixados da CEMIG</b> <span class="dica" style="margin:0">(escolha todos de uma vez, ou arraste para cá)</span>' +
+        '<div class="ax-passo"><div class="ax-num">c</div><div class="ax-corpo"><b>Baixar automaticamente da CEMIG</b> <span class="dica" style="margin:0">(todos os geradores da lista, sem clicar um por um)</span>' +
+          '<div class="dica" id="ax1-auto-ext" style="margin-top:4px"></div>' +
+          '<div class="filtros" style="margin-top:6px">' +
+            '<button class="btn" type="button" id="ax1-auto-abrir" disabled>1. Abrir o Cemig Atende e fazer o login</button>' +
+            '<button class="btn btn-primario" type="button" id="ax1-auto-baixar" disabled>2. Baixar os XMLs</button>' +
+            '<select id="ax1-auto-quais" class="campo" style="width:auto"><option value="faltam">só dos geradores que faltam</option><option value="todos">de todos os geradores da lista</option></select>' +
+            '<button class="btn" type="button" id="ax1-auto-parar" hidden>Parar</button></div>' +
+          '<div class="dica" id="ax1-auto-prog"></div><div id="ax1-auto-erros"></div>' +
+          '<details class="dica" style="margin-top:6px"><summary>Como instalar a extensão (uma vez por computador)</summary><ol>' +
+            '<li><a href="assets/extensao-cemig.zip" download>Baixe a extensão</a> e descompacte o arquivo numa pasta que não vai ser apagada (ex.: Documentos › Extensão CEMIG).</li>' +
+            '<li>No Chrome, abra <b>chrome://extensions</b> (copie e cole na barra de endereço) e ligue o <b>Modo do desenvolvedor</b> (canto superior direito).</li>' +
+            '<li>Clique em <b>Carregar sem compactação</b> e escolha a pasta que você descompactou. Vai aparecer "Wisecoop – XMLs da CEMIG".</li>' +
+            '<li>Volte para esta página e recarregue (F5). Aqui em cima vai aparecer "Extensão instalada".</li></ol>' +
+            '<p>A extensão só funciona no Cemig Atende e nesta plataforma. Ela não guarda senha: o login é sempre feito por você, na aba da CEMIG.</p></details>' +
+        '</div></div>' +
+        '<div class="ax-passo"><div class="ax-num">d</div><div class="ax-corpo"><b>Ou coloque os arquivos baixados à mão</b> <span class="dica" style="margin:0">(escolha todos de uma vez, ou arraste para cá)</span>' +
           '<div class="ax-soltar" id="ax1-soltar"><input type="file" id="ax1-arqs" accept=".zip,.xml" multiple><span class="dica" style="margin:0">ou arraste os arquivos aqui</span></div>' +
           '<div class="dica" id="ax1-arqs-info"></div></div></div>' +
       '</div>' +
@@ -671,6 +687,7 @@
     $('#ax1-limpar-tudo').addEventListener('click', limparCemig);
     if (!window.showDirectoryPicker) $('#ax1-salvar').title = 'Disponível no Chrome e no Edge';
     carregarGeradores();
+    iniciarAuto();
   }
   /** Tira todos os arquivos da CEMIG colocados na Parte 1 (a lista de geradores continua). */
   function limparCemig() {
@@ -686,7 +703,7 @@
         p1.geradores = j.geradores;
         p1.gerInfo = 'Usando a última lista salva (' + j.geradores.length + ' geradores, enviada por ' + (j.quem || '—') + ' em ' + dataHora(j.quando) + (j.arquivo ? ', arquivo ' + j.arquivo : '') + '). Para trocar, escolha outra planilha.';
       } else if (!p1.geradores) p1.gerInfo = 'Nenhuma lista salva ainda. Escolha a planilha de geradores.';
-      $('#ax1-ger-info').textContent = p1.gerInfo; conferirP1();
+      $('#ax1-ger-info').textContent = p1.gerInfo; conferirP1(); podeBaixar();
     }).catch(function (e) { $('#ax1-ger-info').textContent = e.message; });
   }
   function lerListaGeradores() {
@@ -702,7 +719,7 @@
       p1.geradores = melhor;
       var app = APP();
       p1.gerInfo = '✔ ' + melhor.length + ' geradores lidos de ' + f.name + '. A lista fica salva na plataforma para as próximas vezes.';
-      $('#ax1-ger-info').textContent = p1.gerInfo; conferirP1();
+      $('#ax1-ger-info').textContent = p1.gerInfo; conferirP1(); podeBaixar();
       return app.repo().gravarBytes(GERADORES, new TextEncoder().encode(JSON.stringify({ quando: new Date().toISOString(), quem: app.nome(), arquivo: f.name, geradores: melhor })),
         'Auditoria XML: lista de geradores (' + app.nome() + ')').catch(function () {
           return app.repo().info(GERADORES).then(function (m) { return app.repo().gravarBytes(GERADORES, new TextEncoder().encode(JSON.stringify({ quando: new Date().toISOString(), quem: app.nome(), arquivo: f.name, geradores: melhor })), 'Auditoria XML: lista de geradores (' + app.nome() + ')', m && m.sha); });
@@ -740,6 +757,69 @@
       '<p class="dica">' + (p1.geradores ? prontos + ' de ' + conf.itens.length + ' geradores com arquivo.' + (faltam ? ' <b>Faltam ' + faltam + '</b>: baixe na CEMIG e coloque aqui.' : ' Todos os geradores da lista estão aqui.') : 'Coloque a lista de geradores para conferir se falta algum.') + '</p>' + avisos;
     var tem = p1.org && Object.keys(p1.org.relatorios).length > 0;
     $('#ax1-salvar').disabled = !tem || !window.showDirectoryPicker; $('#ax1-usar').disabled = !tem; $('#ax1-limpar-tudo').disabled = !p1.entradas.length;
+  }
+  /* ---------- c) download automático pela extensão "Wisecoop – XMLs da CEMIG" ---------- */
+  var ext = { versao: null, rodando: false, logado: false, recebidos: [], erros: [], espera: null };
+  function extMsg(m) { window.postMessage(Object.assign({ para: 'ext-cemig' }, m), location.origin); }
+  function nomeGer(inst) { var g = (p1.geradores || []).filter(function (x) { return x.inst === inst; })[0]; return g ? g.nome : ''; }
+  function iniciarAuto() {
+    window.addEventListener('message', function (e) { if (e.source === window && e.data && e.data.de === 'ext-cemig') tratarExt(e.data); });
+    $('#ax1-auto-abrir').addEventListener('click', function () { extMsg({ acao: 'abrir' }); });
+    $('#ax1-auto-baixar').addEventListener('click', baixarAuto);
+    $('#ax1-auto-parar').addEventListener('click', function () { extMsg({ acao: 'parar' }); $('#ax1-auto-prog').textContent = 'Parando depois do gerador atual…'; });
+    setTimeout(checarExt, 300);
+  }
+  function checarExt() {
+    ext.versao = document.documentElement.getAttribute('data-ext-cemig');
+    if (!ext.versao) {
+      $('#ax1-auto-ext').innerHTML = '⚠ A extensão <b>Wisecoop – XMLs da CEMIG</b> não está instalada neste navegador. Veja abaixo como instalar (leva 1 minuto), ou use a opção <b>d</b> para colocar os arquivos à mão.';
+      return;
+    }
+    $('#ax1-auto-abrir').disabled = false;
+    $('#ax1-auto-ext').textContent = '✔ Extensão instalada (versão ' + ext.versao + '). Conferindo o Cemig Atende…';
+    extMsg({ acao: 'verificar' });
+  }
+  function podeBaixar() { $('#ax1-auto-baixar').disabled = !(ext.logado && p1.geradores && p1.geradores.length) || ext.rodando; }
+  function esperarLogin() {
+    clearInterval(ext.espera); var fim = Date.now() + 15 * 60000;
+    ext.espera = setInterval(function () { if (ext.logado || Date.now() > fim) { clearInterval(ext.espera); return; } extMsg({ acao: 'verificar' }); }, 5000);
+  }
+  function tratarExt(m) {
+    var prog = $('#ax1-auto-prog');
+    if (m.acao === 'status') {
+      ext.logado = !!(m.aba && m.logado);
+      $('#ax1-auto-ext').innerHTML = '✔ Extensão instalada (versão ' + esc(ext.versao || '') + '). ' + (!m.aba ? 'Clique em <b>1</b> para abrir o Cemig Atende e faça o login.' : !m.logado ? 'O Cemig Atende está aberto, mas <b>sem login</b>: faça o login na aba da CEMIG (esta página percebe sozinha).' : '<b>Cemig Atende aberto e logado.</b> Clique em <b>2</b> para baixar.');
+      if (m.aba && !m.logado) esperarLogin();
+      podeBaixar();
+    } else if (m.acao === 'aberto') {
+      $('#ax1-auto-ext').innerHTML = 'Faça o login (e o captcha) na aba do Cemig Atende que abriu. Esta página percebe sozinha quando terminar.';
+      esperarLogin();
+    } else if (m.acao === 'comecou') {
+      prog.innerHTML = '⏳ Baixando <b>' + m.n + ' de ' + m.total + '</b> – ' + esc(m.inst) + ' ' + esc(nomeGer(m.inst)) + '… <span style="margin:0">(' + ext.recebidos.length + ' baixados' + (ext.erros.length ? ', ' + ext.erros.length + ' com problema' : '') + ')</span>';
+    } else if (m.acao === 'item') {
+      if (m.ok && m.bytes) ext.recebidos.push(new File([m.bytes], 'Consulta Saldo GD ' + m.inst + '.zip', { type: 'application/zip' }));
+      else if (m.erro !== 'login') ext.erros.push({ inst: m.inst, msg: m.msg || m.erro });
+      $('#ax1-auto-erros').innerHTML = ext.erros.length ? '<details class="dica"><summary>' + ext.erros.length + ' gerador(es) sem arquivo</summary><ul>' + ext.erros.map(function (x) { return '<li>' + esc(x.inst) + ' ' + esc(nomeGer(x.inst)) + ': ' + esc(x.msg) + '</li>'; }).join('') + '</ul></details>' : '';
+    } else if (m.acao === 'fim' || (m.acao === 'desconectou' && ext.rodando)) {
+      ext.rodando = false; $('#ax1-auto-parar').hidden = true; podeBaixar();
+      var n = ext.recebidos.length, txt = { ok: '✔ Download terminado', parado: 'Download parado', login: '⚠ O login do Cemig Atende caiu no meio. Faça o login de novo na aba da CEMIG e clique em 2 (com "só dos geradores que faltam") para continuar de onde parou', 'sem-aba': '⚠ Não achei a aba do Cemig Atende. Clique em 1, faça o login e tente de novo', erro: '⚠ Erro: ' + (m.msg || '') }[m.motivo] || '⚠ A extensão parou de responder';
+      prog.innerHTML = txt + '. ' + n + ' arquivo(s) baixado(s)' + (ext.erros.length ? ', ' + ext.erros.length + ' gerador(es) sem arquivo (veja abaixo)' : '') + '.' + (n ? ' Organizando na pasta…' : '');
+      if (m.motivo === 'login') { ext.logado = false; esperarLogin(); podeBaixar(); }
+      if (n) { var lote = ext.recebidos; ext.recebidos = []; receberArquivos(lote); }
+    } else if (m.acao === 'erro') {
+      prog.innerHTML = '<span class="erro">' + esc(m.msg) + '</span>';
+    }
+  }
+  function baixarAuto() {
+    if (!p1.geradores || !p1.geradores.length) { $('#ax1-auto-prog').textContent = 'Coloque a lista de geradores (passo b) primeiro.'; return; }
+    var quais = $('#ax1-auto-quais').value, conf = p1.conf, lista;
+    if (quais === 'faltam' && conf) lista = conf.itens.filter(function (it) { return !it.rels.length; }).map(function (it) { return it.g; });
+    else lista = p1.geradores.slice();
+    if (!lista.length) { $('#ax1-auto-prog').textContent = '✔ Nenhum gerador faltando. Para baixar de novo, escolha "de todos os geradores da lista".'; return; }
+    ext.rodando = true; ext.recebidos = []; ext.erros = []; $('#ax1-auto-erros').innerHTML = '';
+    $('#ax1-auto-parar').hidden = false; podeBaixar();
+    $('#ax1-auto-prog').textContent = 'Começando: ' + lista.length + ' gerador(es). Leva uns 10 segundos por gerador; deixe a aba do Cemig Atende aberta.';
+    extMsg({ acao: 'baixar', geradores: lista.map(function (g) { return { inst: g.inst }; }) });
   }
   function listaDaPasta() { return window.AuditoriaXMLPasta.arquivosDaPasta(p1.conf, window.JSZip); }
   function salvarNoComputador() {
