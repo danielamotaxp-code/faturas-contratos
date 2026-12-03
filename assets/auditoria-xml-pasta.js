@@ -16,7 +16,8 @@
   function digitos(v) { if (typeof v === 'number') v = v.toFixed(0); return String(v == null ? '' : v).replace(/\D/g, ''); }
   function base(nome) { return String(nome).split('/').pop(); }
   function semAcento(s) { return String(s).replace(/Relat.{1,3}rio/, 'Relatório'); }
-  function nomePasta(s) { return String(s).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  // nome de pasta aceito no Windows e pelo Chrome: sem \\ / : * ? " < > | e caracteres de controle, e sem ponto ou espaço no fim (ex.: "SPE UFV INFRA 2 S.A.")
+  function nomePasta(s) { return String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '') || 'Gerador'; }
 
   /* ---------------- lista de geradores ---------------- */
   /** matriz da aba -> [{inst, uc, nome, apelido, sigla, status}] */
