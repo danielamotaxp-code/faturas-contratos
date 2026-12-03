@@ -1,9 +1,8 @@
 /*
  * Wisecoop – XMLs da CEMIG (service worker).
  * Usa a aba do Cemig Atende em que a pessoa já fez o login. Para cada instalação de gerador:
- *   1) troca de instalação (/EntrarPoderPublicoMTAT/TrocarIN/),
- *   2) seleciona a instalação (/EntrarPoderPublicoMTAT/ProcurarInstalacao, o mesmo da busca do topo),
- *   3) pede o Consulta Saldo GD (/ConsultaSaldoGD) – a resposta traz o zip (Relatório GD + faturas) em base64.
+ *   1) seleciona a instalação (/EntrarPoderPublicoMTAT/ProcurarInstalacao, o mesmo da busca do topo),
+ *   2) pede o Consulta Saldo GD (/ConsultaSaldoGD) – a resposta traz o zip (Relatório GD + faturas) em base64.
  * As chamadas rodam DENTRO da aba da CEMIG (mesma origem e mesmo login), como se a pessoa clicasse.
  */
 var CEMIG = 'https://atende.cemig.com.br/';
@@ -24,34 +23,65 @@ function cemigLogado() {
     .catch(function (e) { return { logado: false, erro: e.message }; });
 }
 function cemigBaixarUm(inst) {
+  // Roda dentro da aba do Cemig Atende. Reaproveita o formulário de busca (token) entre os geradores e confere
+  // se o zip devolvido é mesmo do gerador pedido (o Relatório GD traz a instalação no nome).
   var XRW = { 'X-Requested-With': 'XMLHttpRequest' };
   var t0 = Date.now();
   function txt(url, op) { return fetch(url, Object.assign({ credentials: 'include' }, op || {})).then(function (r) { return r.text(); }); }
-  return txt('/EntrarPoderPublicoMTAT/TrocarIN/?_=' + Date.now(), { headers: XRW })
-    .then(function () { return txt('/EntrarPoderPublicoMTAT/Index/'); })
-    .then(function (h) {
-      var d = new DOMParser().parseFromString(h, 'text/html'), f = d.querySelector('#formCliente');
-      if (!f) return { erro: 'login', msg: 'O Cemig Atende não mostrou a busca de instalação (o login pode ter caído).' };
-      var fd = new URLSearchParams();
-      f.querySelectorAll('input[type=hidden]').forEach(function (e) { fd.append(e.name, e.value); });
+  function lerForm() {
+    return txt('/EntrarPoderPublicoMTAT/Index/').then(function (h) {
+      var f = new DOMParser().parseFromString(h, 'text/html').querySelector('#formCliente'); if (!f) return null;
+      var fd = {}; f.querySelectorAll('input[type=hidden]').forEach(function (e) { fd[e.name] = e.value; });
       var sel = f.querySelector('select[name=NumeroCliente]'), op = sel ? Array.prototype.find.call(sel.options, function (o) { return o.value; }) : null;
-      fd.append('NumeroCliente', op ? op.value : '');
-      fd.append('NumeroInstalacao', inst);
-      return txt('/EntrarPoderPublicoMTAT/ProcurarInstalacao', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, XRW), body: fd.toString() })
-        .then(function (p) {
-          var j = null; try { j = JSON.parse(p); } catch (e) { /* resposta em HTML */ }
-          if (j && j.sucesso === false) return { erro: 'instalacao', msg: j.errorMsg || j.mensagem || 'A CEMIG não aceitou essa instalação.' };
-          return txt('/ConsultaSaldoGD?subservico=Consulta%20Saldo%20GD&_=' + Date.now(), { headers: XRW }).then(function (c) {
-            var m = /"Arquivo":"([^"]+)"/.exec(c);
-            if (!m) {
-              var o = /"Orientacao":"([^"]*)"/.exec(c), al = /id="spnAlertasPagina"[^>]*>([^<]+)</.exec(c);
-              return { erro: 'sem-arquivo', msg: (o && o[1]) || (al && al[1]) || 'O Consulta Saldo GD não devolveu arquivo para essa instalação.' };
-            }
-            return { ok: true, b64: m[1], seg: Math.round((Date.now() - t0) / 1000) };
-          });
-        });
-    })
-    .catch(function (e) { return { erro: 'rede', msg: e.message }; });
+      fd.NumeroCliente = op ? op.value : ''; return fd;
+    });
+  }
+  function form(novo) {
+    if (window.__wcForm && !novo) return Promise.resolve(window.__wcForm);
+    return lerForm().then(function (fd) {
+      if (fd) return fd;
+      return txt('/EntrarPoderPublicoMTAT/TrocarIN/?_=' + Date.now(), { headers: XRW }).then(lerForm);
+    }).then(function (fd) { window.__wcForm = fd; return fd; });
+  }
+  function procurar(fd) {
+    var b = new URLSearchParams(Object.assign({}, fd, { NumeroInstalacao: inst }));
+    return txt('/EntrarPoderPublicoMTAT/ProcurarInstalacao', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, XRW), body: b.toString() })
+      .then(function (p) { var j = null; try { j = JSON.parse(p); } catch (e) { /* HTML */ } return j; });
+  }
+  function relatorioDo(b64) {
+    var bin = atob(b64), b = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    var dv = new DataView(b.buffer);
+    for (var k = 0; k < b.length - 46; k++) {
+      if (dv.getUint32(k, true) === 0x02014b50) {
+        var n = dv.getUint16(k + 28, true), nome = new TextDecoder('latin1').decode(b.slice(k + 46, k + 46 + n)), m = /Relat.{1,3}rio_GD_(\d+)_/.exec(nome);
+        if (m) return m[1]; k += 45 + n;
+      }
+    }
+    return '';
+  }
+  return form(false).then(function (fd) {
+    if (!fd) return { erro: 'login', msg: 'O Cemig Atende não mostrou a busca de instalação (o login pode ter caído).' };
+    return procurar(fd).then(function (j) {
+      if (j && j.sucesso) return j;
+      return form(true).then(function (fd2) { // token vencido: lê o formulário de novo e tenta uma vez
+        if (!fd2) return { sucesso: false, login: true };
+        return procurar(fd2).then(function (j2) { return j2 || { sucesso: false }; });
+      });
+    }).then(function (j) {
+      if (j.login) return { erro: 'login', msg: 'O login do Cemig Atende caiu.' };
+      if (!j.sucesso) return { erro: 'instalacao', msg: j.errorMsg || j.mensagem || 'A CEMIG não aceitou essa instalação.' };
+      return txt('/ConsultaSaldoGD?subservico=Consulta%20Saldo%20GD&_=' + Date.now(), { headers: XRW }).then(function (c) {
+        var m = /"Arquivo":"([^"]+)"/.exec(c);
+        if (!m) {
+          var o = /"Orientacao":"([^"]*)"/.exec(c), al = /id="spnAlertasPagina"[^>]*>([^<]+)</.exec(c);
+          return { erro: 'sem-arquivo', msg: (o && o[1]) || (al && al[1]) || 'O Consulta Saldo GD não devolveu arquivo para essa instalação.' };
+        }
+        var de = relatorioDo(m[1]);
+        if (de && de !== inst) return { erro: 'rede', msg: 'A CEMIG devolveu o arquivo de outra instalação (' + de + ').' }; // o background tenta de novo
+        return { ok: true, b64: m[1], seg: Math.round((Date.now() - t0) / 1000) };
+      });
+    });
+  }).catch(function (e) { return { erro: 'rede', msg: e.message }; });
 }
 
 /* ---- conversa com a plataforma ---- */

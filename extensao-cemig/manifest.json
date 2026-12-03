@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Wisecoop – XMLs da CEMIG",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Baixa no Cemig Atende (já logado) o Consulta Saldo GD de cada gerador da lista, a pedido da plataforma Faturas e Contratos (Auditoria XML, Parte 1).",
   "permissions": [
     "scripting",

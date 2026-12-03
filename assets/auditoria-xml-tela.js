@@ -692,7 +692,7 @@
   /** Tira todos os arquivos da CEMIG colocados na Parte 1 (a lista de geradores continua). */
   function limparCemig() {
     p1.entradas = []; p1.org = null; p1.conf = null;
-    $('#ax1-arqs').value = ''; $('#ax1-arqs-info').textContent = ''; $('#ax1-msg').textContent = '✔ Arquivos da CEMIG limpos. A lista de geradores continua salva.';
+    $('#ax1-arqs').value = ''; $('#ax1-arqs-info').textContent = ''; $('#ax1-auto-prog').textContent = ''; $('#ax1-auto-erros').innerHTML = ''; $('#ax1-msg').textContent = '✔ Arquivos da CEMIG limpos. A lista de geradores continua salva.';
     conferirP1();
   }
   function dicaP1() { $('#ax1-mes-dica').textContent = 'A pasta vai se chamar "' + nomePastaMes() + '".'; }
@@ -753,8 +753,15 @@
     }).join('');
     var faltam = conf.itens.filter(function (it) { return !it.rels.length; }).length, prontos = conf.itens.length - faltam;
     var avisos = p1.org && p1.org.avisos.length ? '<details class="dica"><summary>' + p1.org.avisos.length + ' aviso(s)</summary><ul>' + p1.org.avisos.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></details>' : '';
-    el.innerHTML = '<div class="tabela-wrap"><table class="tabela ax-tab ax-conf"><thead><tr><th></th><th>Instalação</th><th>Gerador</th><th>Relatório</th><th>XML grande</th><th>XMLs pequenos</th></tr></thead><tbody>' + linhas + fora + '</tbody></table></div>' +
-      '<p class="dica">' + (p1.geradores ? prontos + ' de ' + conf.itens.length + ' geradores com arquivo.' + (faltam ? ' <b>Faltam ' + faltam + '</b>: baixe na CEMIG e coloque aqui.' : ' Todos os geradores da lista estão aqui.') : 'Coloque a lista de geradores para conferir se falta algum.') + '</p>' + avisos;
+    var tabela = '<div class="tabela-wrap"><table class="tabela ax-tab ax-conf"><thead><tr><th></th><th>Instalação</th><th>Gerador</th><th>Relatório</th><th>XML grande</th><th>XMLs pequenos</th></tr></thead><tbody>' + linhas + fora + '</tbody></table></div>';
+    var semArquivos = !p1.org || !Object.keys(p1.org.relatorios).length;
+    if (semArquivos) {
+      // sem arquivos colocados: não mostra a tabela de "Falta baixar" (parecia que ainda havia arquivos); só a lista, recolhida
+      el.innerHTML = '<p class="dica" style="margin-top:10px">Nenhum arquivo da CEMIG colocado ainda.' + (p1.geradores ? ' A lista tem <b>' + conf.itens.length + ' geradores</b>.' : '') + '</p>' +
+        (p1.geradores ? '<details class="dica"><summary>Ver a lista de geradores</summary>' + tabela + '</details>' : '');
+    } else {
+      el.innerHTML = tabela + '<p class="dica">' + (p1.geradores ? prontos + ' de ' + conf.itens.length + ' geradores com arquivo.' + (faltam ? ' <b>Faltam ' + faltam + '</b>: use o passo c ("só dos geradores que faltam") ou coloque aqui.' : ' Todos os geradores da lista estão aqui.') : 'Coloque a lista de geradores para conferir se falta algum.') + '</p>' + avisos;
+    }
     var tem = p1.org && Object.keys(p1.org.relatorios).length > 0;
     $('#ax1-salvar').disabled = !tem || !window.showDirectoryPicker; $('#ax1-usar').disabled = !tem; $('#ax1-limpar-tudo').disabled = !p1.entradas.length;
   }
