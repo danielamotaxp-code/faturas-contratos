@@ -1,17 +1,31 @@
 {
   "manifest_version": 3,
   "name": "Wisecoop – XMLs da CEMIG",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Baixa no Cemig Atende (já logado) o Consulta Saldo GD de cada gerador da lista, a pedido da plataforma Faturas e Contratos (Auditoria XML, Parte 1).",
-  "permissions": ["scripting", "tabs"],
-  "host_permissions": ["https://atende.cemig.com.br/*"],
-  "background": { "service_worker": "background.js" },
+  "permissions": [
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://atende.cemig.com.br/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://danielamotaxp-code.github.io/faturas-contratos/*"],
-      "js": ["ponte.js"],
-      "run_at": "document_start"
+      "matches": [
+        "https://danielamotaxp-code.github.io/faturas-contratos/*"
+      ],
+      "js": [
+        "ponte.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
     }
   ],
-  "icons": { "128": "icone.png" }
+  "icons": {
+    "128": "icone.png"
+  }
 }
