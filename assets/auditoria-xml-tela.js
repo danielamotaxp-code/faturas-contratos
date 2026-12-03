@@ -764,7 +764,12 @@
   function nomeGer(inst) { var g = (p1.geradores || []).filter(function (x) { return x.inst === inst; })[0]; return g ? g.nome : ''; }
   function iniciarAuto() {
     window.addEventListener('message', function (e) { if (e.source === window && e.data && e.data.de === 'ext-cemig') tratarExt(e.data); });
-    $('#ax1-auto-abrir').addEventListener('click', function () { extMsg({ acao: 'abrir' }); });
+    // a própria página abre o Cemig Atende numa aba nova (o clique garante que o Chrome deixa abrir); a extensão depois acha essa aba
+    $('#ax1-auto-abrir').addEventListener('click', function () {
+      var w = window.open('https://atende.cemig.com.br/', '_blank');
+      if (!w) extMsg({ acao: 'abrir' }); // se o Chrome bloquear a janela, a extensão abre
+      tratarExt({ acao: 'aberto' });
+    });
     $('#ax1-auto-baixar').addEventListener('click', baixarAuto);
     $('#ax1-ext-salvar').addEventListener('click', salvarExtensao);
     $('#ax1-ext-pagina').addEventListener('click', abrirPaginaExtensoes);
