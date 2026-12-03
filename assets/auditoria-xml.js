@@ -415,17 +415,37 @@
     b.forEach(function (x) {
       if (x.l.uso !== uso) return;
       gx.tem = true; gx.rec += x.l.rec;
-      var g = porG[x.ger + '|' + x.rel] = porG[x.ger + '|' + x.rel] || { cons: 0, comp: 0, salAnt: 0, sal: 0 };
+      var g = porG[x.ger + '|' + x.rel] = porG[x.ger + '|' + x.rel] || { cons: 0, comp: 0, salAnt: 0, sal: 0, mesCerto: true };
+      if (x.l.per && x.l.per !== x.l.uso) g.mesCerto = false; // linha "atrasada": período ≠ período de uso (os números são do mês anterior)
       g.cons += x.l.cons || 0; g.comp += x.l.comp || 0; g.salAnt += x.l.salAnt || 0; g.sal += x.l.sal || 0;
     });
-    Object.keys(porG).forEach(function (k) { ['cons', 'comp', 'salAnt', 'sal'].forEach(function (c) { gx[c] = Math.max(gx[c], porG[k][c]); }); });
+    // Consumo, compensação e saldos são do cliente e vêm repetidos no relatório de cada gerador. Relatórios de geradores
+    // diferentes podem estar em momentos diferentes (um ainda sem o mês fechado), então NÃO se pega o maior valor:
+    // usa as linhas do mês certo e já fechadas, e pega o conjunto que aparece em mais geradores; no empate, o que fecha a conta saldo anterior + injeção − compensado = saldo atual.
+    var conj = {}, rec = gx.rec;
+    // só as linhas do mês certo e já fechadas (com consumo, compensação ou saldo); se não houver, as do mês certo; senão, todas
+    var ks = Object.keys(porG), fechado = function (g) { return g.cons > 0 || g.comp > 0 || g.sal > 0; };
+    var usar = ks.filter(function (k) { return porG[k].mesCerto && fechado(porG[k]); });
+    if (!usar.length && ks.length) gx.aberto = true; // nenhum gerador com o mês fechado ainda (consumo, compensação e saldo atual zerados)
+    if (!usar.length) usar = ks.filter(function (k) { return porG[k].mesCerto; });
+    if (!usar.length) usar = ks;
+    usar.forEach(function (k) {
+      var g = porG[k], ch = [g.cons, g.comp, g.salAnt, g.sal].map(function (v) { return r2(v); }).join('|');
+      (conj[ch] = conj[ch] || { g: g, n: 0 }).n++;
+    });
+    var melhor = null;
+    Object.keys(conj).forEach(function (ch) {
+      var c = conj[ch], erro = Math.abs(c.g.salAnt + rec - c.g.comp - c.g.sal);
+      if (!melhor || c.n > melhor.n || (c.n === melhor.n && erro < melhor.erro)) melhor = { n: c.n, erro: erro, g: c.g };
+    });
+    if (melhor) ['cons', 'comp', 'salAnt', 'sal'].forEach(function (c) { gx[c] = melhor.g[c]; });
     var fm = ss.filter(function (x) { return String(x.f.mes).toUpperCase() === rot; })[0];
     if (fm) { gx.fCons = fm.f.consumo; gx.fTot = r2(fm.f.tot); gx.fMes = fm.f.mes; gx.fKwh = fm.f.kwh; }
     ['cons', 'rec', 'comp', 'salAnt', 'sal'].forEach(function (c) { gx[c] = r2(gx[c]); });
-    gx.injecao = gx.rec > 0 || gx.sal > 0;
+    gx.injecao = !gx.aberto && (gx.rec > 0 || gx.sal > 0); // mês ainda não fechado no XML: não dá para gerar a fatura com os valores do XML
     gx.sistema = fatsSis ? fatsSis.some(function (f) { return f.mes === mm; }) : null;
     gx.sis = fatsSis ? fatsSis.filter(function (f) { return f.mes === mm; }).sort(function (x, y) { return y.inj - x.inj; })[0] || null : null;
-    gx.gerar = !gx.injecao ? 'Não' : (gx.sistema ? 'Não – já tem fatura de ' + rot + ' no sistema' : 'Sim');
+    gx.gerar = gx.aberto ? 'Não – o XML ainda não tem ' + rot + ' fechado (consumo e saldo)' : !gx.injecao ? 'Não' : (gx.sistema ? 'Não – já tem fatura de ' + rot + ' no sistema' : 'Sim');
     return gx;
   }
 
@@ -584,7 +604,7 @@
       _x: (r.gxs || []).reduce(function (o, g, i) {
         o['x' + i + 'Gerar'] = g.gerar;
         o['x' + i + 'Cons'] = g.tem ? g.cons : '—'; o['x' + i + 'Rec'] = g.tem ? g.rec : '—'; o['x' + i + 'Comp'] = g.tem ? g.comp : '—';
-        o['x' + i + 'SalAnt'] = g.tem ? g.salAnt : '—'; o['x' + i + 'Sal'] = g.tem ? g.sal : '—';
+        o['x' + i + 'SalAnt'] = g.tem ? g.salAnt : '—'; o['x' + i + 'Sal'] = g.tem ? (g.aberto ? 'mês ainda não fechado no XML' : g.sal) : '—';
         o['x' + i + 'FCons'] = g.fCons != null ? g.fCons : '—'; o['x' + i + 'FKwh'] = g.fCons != null ? g.fKwh : '—'; o['x' + i + 'FTot'] = g.fTot != null ? g.fTot : '—';
         return o;
       }, {}) };
