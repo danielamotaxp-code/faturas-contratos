@@ -235,11 +235,18 @@
   }
 
   /* ---------- Contratos sem Faturas: duas planilhas (contratos + faturas do gateway) ---------- */
+  // onde pegar cada planilha no sistema da WattWise (wattwise.app.br): sempre sem filtro, o sistema gera tudo
+  var ONDE_PEGAR = {
+    c: '<ol><li>No sistema (<b>wattwise.app.br</b>), menu da esquerda: <b>Comercial → Contrato cliente</b>.</li><li>Desça até o fim da página, em <b>Gerar Relatório de Contratos</b>.</li><li>Não precisa filtrar nada (Status, Parceiro, Backoffice e datas em branco).</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>contrato_cliente_….xlsx</b>.</li></ol>',
+    f: '<ol><li>No sistema (<b>wattwise.app.br</b>), menu da esquerda: <b>Financeiro → GD → Gateway de pagamento</b>.</li><li>Desça até o fim da lista de faturas.</li><li>Não precisa filtrar nada.</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>fatura_….xlsx</b>.</li></ol>'
+  };
+  function ondePegar(id) { return ONDE_PEGAR[id] ? '<details class="onde-pegar"><summary>Onde pegar essa planilha?</summary>' + ONDE_PEGAR[id] + '</details>' : ''; }
   function htmlFonte(id, titulo) {
-    return '<div class="fonte" data-fonte="' + id + '"><b>' + titulo + '</b>' +
+    return '<div class="fonte" data-fonte="' + id + '"><b>' + titulo + '</b>' + ondePegar(id) +
       '<label class="arquivo"><input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv">' +
       '<span class="arquivo-texto">' + SEM_ARQUIVO + '</span></label></div>';
   }
+  window.FaturasOndePegar = ONDE_PEGAR;
 
   function ligarContratos(el, aba) {
     $$('.fonte', el).forEach(function (f) {

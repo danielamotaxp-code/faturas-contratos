@@ -160,6 +160,7 @@
             '<label class="ax-check" id="ax-so-sem-l" hidden><input type="checkbox" id="ax-so-sem" checked> Auditar só as linhas <b>"Contrato sem faturas"</b> (coluna Mês de referência)</label>' +
             '<div id="ax-plan-info" class="dica"></div>' +
             '<div style="margin-top:8px"><b>Planilha do gateway mais nova</b> <span class="dica" style="margin:0">(opcional – se não colocar, vale a que foi enviada junto com a planilha gerada)</span>' +
+              '<details class="onde-pegar"><summary>Onde pegar o gateway?</summary><ol><li>No sistema (<b>wattwise.app.br</b>): <b>Financeiro → GD → Gateway de pagamento</b>.</li><li>Desça até o fim da lista, sem filtrar nada, e clique em <b>Gerar relatório</b> (baixa <b>fatura_….xlsx</b>).</li></ol></details>' +
               '<div class="filtros" style="margin-top:4px"><input type="file" id="ax-gw" accept=".xlsx,.xls"></div><div id="ax-gw-info" class="dica"></div></div>' +
             '<div class="ax-revisada"><b>Auditoria revisada</b> <span class="dica" style="margin:0">(opcional – escolha a última auditoria feita: a nova sai com os dados atualizados, os clientes novos e uma aba com a auditoria anterior)</span>' +
               '<div class="filtros" style="margin-top:4px"><select id="ax-ant" class="campo"></select><span class="dica" style="margin:0">ou o arquivo:</span><input type="file" id="ax-ant-arq" accept=".xlsx,.xls"></div>' +
@@ -641,6 +642,7 @@
         '<div class="ax-passo"><div class="ax-num">a</div><div class="ax-corpo"><b>Dia em que os arquivos foram baixados</b> <span class="dica" style="margin:0">(pode montar uma pasta por dia)</span>' +
           '<div class="filtros"><input type="date" id="ax1-mes" class="campo" style="width:auto"><span class="dica" id="ax1-mes-dica" style="margin:0"></span></div></div></div>' +
         '<div class="ax-passo"><div class="ax-num">b</div><div class="ax-corpo"><b>Lista de geradores</b> <span class="dica" style="margin:0">(a planilha de <b>ordem de pagamento</b> do sistema – pega os geradores dos 2 meses mais recentes – ou outra planilha com as colunas Instalação e Gerador)</span>' +
+          '<details class="onde-pegar"><summary>Onde pegar a ordem de pagamento?</summary><ol><li>No sistema (<b>wattwise.app.br</b>), menu da esquerda: <b>Gerador → Ordem de pagamento</b>.</li><li>Desça até o fim da lista.</li><li>Não precisa filtrar nada (todos os status, todos os geradores, datas em branco).</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>ordemPagamento_….xlsx</b>.</li></ol></details>' +
           '<div class="filtros" style="margin-top:6px"><input type="file" id="ax1-ger-arq" accept=".xlsx,.xls,.csv"></div>' +
           '<div class="dica" id="ax1-ger-info">Carregando a última lista salva…</div></div></div>' +
         '<div class="ax-passo"><div class="ax-num">c</div><div class="ax-corpo"><b>Baixar automaticamente da CEMIG</b> <span class="dica" style="margin:0">(todos os geradores da lista, sem clicar um por um)</span>' +
