@@ -194,8 +194,8 @@
     { cod: '8', nome: '8 – Atraso de injeção – aguardar o prazo', cor: 'FBE5D6', texto: 'Ainda sem injeção, mas o prazo para começar a injeção ainda não passou. Veja a coluna "Abrir a partir de".' },
     { cod: '9', nome: '9 – Injeção iniciou de forma parcial – já pode abrir', cor: 'FFE699', texto: 'A injeção começou, mas não cobriu o consumo do mês e o saldo acabou, e já passou o prazo que a CEMIG tem para regularizar (o mesmo da 8: fim do mês seguinte ao fim dos 60 dias úteis depois da assinatura). Usa o XML grande; se o gerador dele não está na pasta, usa a fatura do sistema ou a fatura da CEMIG (XML pequeno).' },
     { cod: '9', nome: '9 – Injeção iniciou de forma parcial – aguardar o prazo', cor: 'FFF2CC', texto: 'A injeção começou, mas ainda não cobre o consumo; a CEMIG ainda está no prazo para regularizar. Veja a coluna "Abrir a ouvidoria a partir de".' },
-    { cod: '6', nome: '6 – Fatura da CEMIG em atraso – já pode abrir', cor: 'BDD7EE', texto: 'O cliente está no rateio, a fatura da CEMIG do mês não está nos XMLs pequenos e já chegou a data de cobrar: 3 dias antes do vencimento do boleto do cliente (dia de vencimento no mês seguinte). Só é avaliada quando os XMLs pequenos da pasta cobrem o mês inteiro, desde o dia 1º.' },
-    { cod: '6', nome: '6 – Fatura da CEMIG em atraso – aguardar', cor: 'DDEBF7', texto: 'A fatura da CEMIG do mês ainda não está nos XMLs pequenos, mas ainda não chegou a data de cobrar (3 dias antes do vencimento). Veja a coluna "Abrir a partir de".' },
+    { cod: '6', nome: '6 – Fatura da CEMIG em atraso – já pode abrir', cor: 'BDD7EE', texto: 'O cliente está no rateio, a fatura da CEMIG do mês não está nos XMLs pequenos e já passou o dia 10 do mês seguinte: abre a partir do dia 11. Só é avaliada quando os XMLs pequenos da pasta cobrem o mês inteiro, desde o dia 1º.' },
+    { cod: '6', nome: '6 – Fatura da CEMIG em atraso – aguardar', cor: 'DDEBF7', texto: 'A fatura da CEMIG do mês ainda não está nos XMLs pequenos, mas ainda não chegou o dia 11 do mês seguinte (até o dia 10 ela ainda pode chegar). Veja a coluna "Abrir a partir de".' },
     { cod: '7 ou 8', nome: '7 ou 8 – conferir a data do cadastro', cor: 'F4B084', texto: 'Não aparece em nenhum XML e a planilha não tem a data de assinatura do contrato: conferir a data para saber se é a 7 ou a 8.' },
     { cod: '-', nome: 'Contrato cancelado – não abrir', cor: 'D9D9D9', texto: 'Status do contrato Cancelado ou Desconexão Solicitada: não se abre ouvidoria.' },
     { cod: '-', nome: 'Contrato não assinado', cor: 'EDEDED', texto: 'O contrato ainda não foi assinado: não há prazo correndo, então não se abre ouvidoria.' },
@@ -292,15 +292,14 @@
       var g = comCons[comCons.length - 1];
       if (!coberto(g)) push9('Em ' + g.rot + ' foram compensados ' + br0(g.comp) + ' kWh de um consumo de ' + br0(g.cons) + ' kWh (faltaram ' + br0(g.cons - g.comp) + ' kWh; injeção do mês ' + br0(g.rec) + ' kWh, saldo anterior ' + br0(g.salAnt) + ' kWh)');
     }
-    // 6: a fatura da CEMIG do mês não chegou nos XMLs pequenos até 3 dias antes do vencimento do boleto do cliente
-    if (diaVenc > 0 && classe !== 'vermelho') {
+    // 6: a fatura da CEMIG do mês não chegou nos XMLs pequenos até o dia 10 do mês seguinte: abre a partir do dia 11
+    if (classe !== 'vermelho') {
       for (var q = 0; q < gxs.length; q++) {
         var gq = gxs[q]; if (gq.fCons != null || !gq.tem) continue;
         if (!inicioPeq || inicioPeq > gq.mes.replace('-', '') + '01') continue; // a pasta não cobre o mês inteiro: não dá para dizer que a fatura não veio
-        var pm = proximoMes(gq.mes).split('-'), ultimo = new Date(+pm[0], +pm[1], 0).getDate();
-        var venc = new Date(+pm[0], +pm[1] - 1, Math.min(diaVenc, ultimo)), cobrar = somaDias(venc, -3), ja6 = ref >= cobrar;
+        var pm = proximoMes(gq.mes).split('-'), cobrar = new Date(+pm[0], +pm[1] - 1, 11), ja6 = ref >= cobrar;
         cods.push('6'); nomes.push(ja6 ? '6 – Fatura da CEMIG em atraso – já pode abrir' : '6 – Fatura da CEMIG em atraso – aguardar');
-        txt.push('A fatura da CEMIG de ' + gq.rot + ' não está nos XMLs pequenos; o boleto vence em ' + dbr(venc) + ', cobrar a partir de ' + dbr(cobrar));
+        txt.push('A fatura da CEMIG de ' + gq.rot + ' não está nos XMLs pequenos e não chegou até o dia 10: abrir a partir de ' + dbr(cobrar));
         if (!abrir) abrir = dbr(cobrar);
         break;
       }
