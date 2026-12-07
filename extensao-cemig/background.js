@@ -35,6 +35,11 @@ function rodarNaAba(tabId, func, args) {
 
 /* ---- funções que rodam dentro da página do Cemig Atende ---- */
 function cemigLogado() {
+  // 1.0.5: primeiro olha a própria aba (o topo mostra "Olá, <nome>" e o menu Sair quando há login; vale também para o login automático)
+  try {
+    var topo = (document.body && document.body.innerText) || '';
+    if (/Ol[áa],\s*\S/.test(topo) || document.querySelector('[onclick*="deslogar"], a[href*="Logout" i], a[href*="Sair" i]')) return Promise.resolve({ logado: true, url: location.href, como: 'tela' });
+  } catch (e) { /* segue para a conferência pela /Home */ }
   return fetch('/Home', { credentials: 'include' }).then(function (r) { return r.text().then(function (t) { return { url: r.url, t: t }; }); })
     // logado: a página inicial tem o "Sair" (deslogar) ou não voltou para a tela de login
     .then(function (x) { var naLogin = /\/(login|acesso)/i.test(x.url) || /type=["']password["']/i.test(x.t); return { logado: /deslogar\(\)/.test(x.t) || (!naLogin && /sair/i.test(x.t)), url: x.url }; })

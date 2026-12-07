@@ -811,7 +811,7 @@
       if (ext.versao && ext.versao < '1.0.4') $('#ax1-auto-ext').insertAdjacentHTML('beforeend', '<br>⚠ Há uma <b>versão nova da extensão (1.0.4)</b>, que corrige o erro "Cannot access contents of the page" e acha o login mesmo com várias abas da CEMIG abertas: em "Como instalar a extensão", clique de novo em <b>Salvar a extensão no computador</b> (mesma pasta) e, em chrome://extensions, clique no ↻ da extensão.');
       podeBaixar();
     } else if (m.acao === 'aberto') {
-      $('#ax1-auto-ext').innerHTML = 'Faça o login (e o captcha) na aba do Cemig Atende que abriu. Esta página percebe sozinha quando terminar.';
+      $('#ax1-auto-ext').innerHTML = 'Faça o login (e o captcha) na aba do Cemig Atende que abriu. Esta página percebe sozinha quando terminar.' + (ext.versao ? ' <small class="ajuda">(extensão ' + esc(ext.versao) + ')</small>' : '');
       esperarLogin();
     } else if (m.acao === 'comecou') {
       prog.innerHTML = '⏳ Baixando <b>' + m.n + ' de ' + m.total + '</b> – ' + esc(m.inst) + ' ' + esc(nomeGer(m.inst)) + '… <span style="margin:0">(' + ext.recebidos.length + ' baixados' + (ext.erros.length ? ', ' + ext.erros.length + ' com problema' : '') + ')</span>';
