@@ -798,14 +798,17 @@
   function podeBaixar() { $('#ax1-auto-baixar').disabled = !(ext.logado && p1.geradores && p1.geradores.length) || ext.rodando; }
   function esperarLogin() {
     clearInterval(ext.espera); var fim = Date.now() + 15 * 60000;
-    ext.espera = setInterval(function () { if (ext.logado || Date.now() > fim) { clearInterval(ext.espera); return; } extMsg({ acao: 'verificar' }); }, 5000);
+    ext.espera = setInterval(function () { if (ext.logado || Date.now() > fim) { clearInterval(ext.espera); return; } extMsg({ acao: 'verificar' }); }, 4000);
   }
   function tratarExt(m) {
     var prog = $('#ax1-auto-prog');
     if (m.acao === 'status') {
       ext.logado = !!(m.aba && m.logado);
       $('#ax1-auto-ext').innerHTML = '✔ Extensão instalada (versão ' + esc(ext.versao || '') + '). ' + (!m.aba ? 'Clique em <b>1</b> para abrir o Cemig Atende e faça o login.' : !m.logado ? 'O Cemig Atende está aberto, mas <b>sem login</b>: faça o login na aba da CEMIG (esta página percebe sozinha).' : '<b>Cemig Atende aberto e logado.</b> Clique em <b>2</b> para baixar.');
-      if (m.aba && !m.logado) esperarLogin();
+      // continua conferindo sozinha até achar o login (a aba pode ter sido aberta fora daqui ou a página recarregada)
+      if (!ext.logado) esperarLogin(); else clearInterval(ext.espera);
+      if (m.erro && !ext.logado) $('#ax1-auto-ext').insertAdjacentHTML('beforeend', ' <small class="ajuda">(' + esc(m.erro) + ')</small>');
+      if (ext.versao && ext.versao < '1.0.3') $('#ax1-auto-ext').insertAdjacentHTML('beforeend', '<br>⚠ Há uma <b>versão nova da extensão (1.0.3)</b>, que acha o login mesmo com várias abas da CEMIG abertas: em "Como instalar a extensão", clique de novo em <b>Salvar a extensão no computador</b> (mesma pasta) e, em chrome://extensions, clique no ↻ da extensão.');
       podeBaixar();
     } else if (m.acao === 'aberto') {
       $('#ax1-auto-ext').innerHTML = 'Faça o login (e o captcha) na aba do Cemig Atende que abriu. Esta página percebe sozinha quando terminar.';

@@ -8,8 +8,25 @@
 var CEMIG = 'https://atende.cemig.com.br/';
 var parar = false, rodando = false;
 
+var abaBoa = null; // a aba do Cemig Atende em que o login foi confirmado
 function acharAba() {
-  return chrome.tabs.query({ url: CEMIG + '*' }).then(function (abas) { return abas[0] || null; });
+  return chrome.tabs.query({ url: CEMIG + '*' }).then(function (abas) {
+    var a = abas.filter(function (x) { return x.id === abaBoa; })[0];
+    return a || abas[0] || null;
+  });
+}
+// com várias abas do Cemig Atende abertas, usa a que está logada (1.0.3)
+function acharAbaLogada() {
+  return chrome.tabs.query({ url: CEMIG + '*' }).then(function (abas) {
+    if (!abas.length) return { aba: null, logado: false };
+    return abas.reduce(function (p, aba) {
+      return p.then(function (achou) {
+        if (achou.logado) return achou;
+        return rodarNaAba(aba.id, cemigLogado).then(function (r) { return r && r.logado ? { aba: aba, logado: true } : { aba: achou.aba || aba, logado: false, erro: (r && r.erro) || achou.erro }; },
+          function (e) { return { aba: achou.aba || aba, logado: false, erro: e.message }; });
+      });
+    }, Promise.resolve({ aba: null, logado: false })).then(function (x) { if (x.logado) abaBoa = x.aba.id; return x; });
+  });
 }
 function rodarNaAba(tabId, func, args) {
   return chrome.scripting.executeScript({ target: { tabId: tabId }, world: 'MAIN', func: func, args: args || [] })
@@ -19,7 +36,8 @@ function rodarNaAba(tabId, func, args) {
 /* ---- funções que rodam dentro da página do Cemig Atende ---- */
 function cemigLogado() {
   return fetch('/Home', { credentials: 'include' }).then(function (r) { return r.text().then(function (t) { return { url: r.url, t: t }; }); })
-    .then(function (x) { return { logado: /deslogar\(\)/.test(x.t) }; })
+    // logado: a página inicial tem o "Sair" (deslogar) ou não voltou para a tela de login
+    .then(function (x) { var naLogin = /\/(login|acesso)/i.test(x.url) || /type=["']password["']/i.test(x.t); return { logado: /deslogar\(\)/.test(x.t) || (!naLogin && /sair/i.test(x.t)), url: x.url }; })
     .catch(function (e) { return { logado: false, erro: e.message }; });
 }
 function cemigBaixarUm(inst) {
@@ -95,9 +113,8 @@ chrome.runtime.onConnect.addListener(function (porta) {
         return chrome.tabs.create({ url: CEMIG });
       }).then(function () { enviar({ acao: 'aberto' }); });
     } else if (msg.acao === 'verificar') {
-      acharAba().then(function (aba) {
-        if (!aba) return enviar({ acao: 'status', aba: false });
-        return rodarNaAba(aba.id, cemigLogado).then(function (r) { enviar({ acao: 'status', aba: true, logado: !!(r && r.logado) }); });
+      acharAbaLogada().then(function (x) {
+        enviar({ acao: 'status', aba: !!x.aba, logado: !!x.logado, erro: x.erro || '' });
       }).catch(function (e) { enviar({ acao: 'status', aba: false, erro: e.message }); });
     } else if (msg.acao === 'parar') {
       parar = true;
