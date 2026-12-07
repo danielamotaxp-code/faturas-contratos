@@ -83,7 +83,12 @@ function cemigBaixarUm(inst) {
     return '';
   }
   return form(false).then(function (fd) {
-    if (!fd) return { erro: 'login', msg: 'O Cemig Atende não mostrou a busca de instalação (o login pode ter caído).' };
+    if (!fd) {
+      // logado, mas a tela de busca da instalação (acesso da cooperativa / poder público) não existe nesse acesso
+      var logadoTela = /Ol[áa],\s*\S/.test((document.body && document.body.innerText) || '');
+      return logadoTela ? { erro: 'perfil', msg: 'O Cemig Atende está logado, mas esse acesso não tem a tela de busca de instalação da cooperativa (/EntrarPoderPublicoMTAT). Entre com o acesso da cooperativa.', url: location.href }
+        : { erro: 'login', msg: 'O Cemig Atende não mostrou a busca de instalação (o login pode ter caído).' };
+    }
     return procurar(fd).then(function (j) {
       if (j && j.sucesso) return j;
       return form(true).then(function (fd2) { // token vencido: lê o formulário de novo e tenta uma vez
@@ -153,6 +158,7 @@ chrome.runtime.onConnect.addListener(function (porta) {
           }).then(function (r) {
             enviar(Object.assign({ acao: 'item', inst: g.inst, n: i, total: lista.length }, r));
             if (r.erro === 'login') return enviar({ acao: 'fim', motivo: 'login', parouEm: i - 1 });
+            if (r.erro === 'perfil') return enviar({ acao: 'fim', motivo: 'perfil', msg: r.msg, parouEm: i - 1 });
             return proximo();
           });
         }

@@ -808,7 +808,7 @@
       // continua conferindo sozinha até achar o login (a aba pode ter sido aberta fora daqui ou a página recarregada)
       if (!ext.logado) esperarLogin(); else clearInterval(ext.espera);
       if (m.erro && !ext.logado) $('#ax1-auto-ext').insertAdjacentHTML('beforeend', ' <small class="ajuda">(' + esc(m.erro) + ')</small>');
-      if (ext.versao && ext.versao < '1.0.5') $('#ax1-auto-ext').insertAdjacentHTML('beforeend', '<br>⚠ Há uma <b>versão nova da extensão (1.0.5)</b>, que reconhece o login (inclusive o automático) e corrige o erro "Cannot access contents of the page" e acha o login mesmo com várias abas da CEMIG abertas: em "Como instalar a extensão", clique de novo em <b>Salvar a extensão no computador</b> (mesma pasta) e, em chrome://extensions, clique no ↻ da extensão.');
+      if (ext.versao && ext.versao < '1.0.6') $('#ax1-auto-ext').insertAdjacentHTML('beforeend', '<br>⚠ Há uma <b>versão nova da extensão (1.0.6)</b>, que reconhece o login (inclusive o automático) e corrige o erro "Cannot access contents of the page" e acha o login mesmo com várias abas da CEMIG abertas: em "Como instalar a extensão", clique de novo em <b>Salvar a extensão no computador</b> (mesma pasta) e, em chrome://extensions, clique no ↻ da extensão.');
       podeBaixar();
     } else if (m.acao === 'aberto') {
       $('#ax1-auto-ext').innerHTML = 'Faça o login (e o captcha) na aba do Cemig Atende que abriu. Esta página percebe sozinha quando terminar.' + (ext.versao ? ' <small class="ajuda">(extensão ' + esc(ext.versao) + ')</small>' : '');
@@ -817,11 +817,11 @@
       prog.innerHTML = '⏳ Baixando <b>' + m.n + ' de ' + m.total + '</b> – ' + esc(m.inst) + ' ' + esc(nomeGer(m.inst)) + '… <span style="margin:0">(' + ext.recebidos.length + ' baixados' + (ext.erros.length ? ', ' + ext.erros.length + ' com problema' : '') + ')</span>';
     } else if (m.acao === 'item') {
       if (m.ok && m.bytes) ext.recebidos.push(new File([m.bytes], 'Consulta Saldo GD ' + m.inst + '.zip', { type: 'application/zip' }));
-      else if (m.erro !== 'login') ext.erros.push({ inst: m.inst, msg: m.msg || m.erro });
+      else if (m.erro !== 'login' && m.erro !== 'perfil') ext.erros.push({ inst: m.inst, msg: m.msg || m.erro });
       $('#ax1-auto-erros').innerHTML = ext.erros.length ? '<details class="dica"><summary>' + ext.erros.length + ' gerador(es) sem arquivo</summary><ul>' + ext.erros.map(function (x) { return '<li>' + esc(x.inst) + ' ' + esc(nomeGer(x.inst)) + ': ' + esc(x.msg) + '</li>'; }).join('') + '</ul></details>' : '';
     } else if (m.acao === 'fim' || (m.acao === 'desconectou' && ext.rodando)) {
       ext.rodando = false; $('#ax1-auto-parar').hidden = true; podeBaixar();
-      var n = ext.recebidos.length, txt = { ok: '✔ Download terminado', parado: 'Download parado', login: '⚠ O login do Cemig Atende caiu no meio. Faça o login de novo na aba da CEMIG e clique em 2 (com "só dos geradores que faltam") para continuar de onde parou', 'sem-aba': '⚠ Não achei a aba do Cemig Atende. Clique em 1, faça o login e tente de novo', erro: '⚠ Erro: ' + (m.msg || '') }[m.motivo] || '⚠ A extensão parou de responder';
+      var n = ext.recebidos.length, txt = { ok: '✔ Download terminado', parado: 'Download parado', login: '⚠ O login do Cemig Atende caiu no meio. Faça o login de novo na aba da CEMIG e clique em 2 (com "só dos geradores que faltam") para continuar de onde parou', perfil: '⚠ O Cemig Atende está logado, mas com um acesso que não tem a busca de instalação da cooperativa (a extensão usa a mesma tela de quando se escolhe a instalação do gerador no topo, no acesso da cooperativa). Entre no Cemig Atende com o acesso da cooperativa e clique em 2 de novo', 'sem-aba': '⚠ Não achei a aba do Cemig Atende. Clique em 1, faça o login e tente de novo', erro: '⚠ Erro: ' + (m.msg || '') }[m.motivo] || '⚠ A extensão parou de responder';
       prog.innerHTML = txt + '. ' + n + ' arquivo(s) baixado(s)' + (ext.erros.length ? ', ' + ext.erros.length + ' gerador(es) sem arquivo (veja abaixo)' : '') + '.' + (n ? ' Organizando na pasta…' : '');
       if (m.motivo === 'login') { ext.logado = false; esperarLogin(); podeBaixar(); }
       if (n) { var lote = ext.recebidos; ext.recebidos = []; receberArquivos(lote); }
