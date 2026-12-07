@@ -122,17 +122,28 @@ chrome.runtime.onConnect.addListener(function (porta) {
       if (rodando) return enviar({ acao: 'erro', msg: 'Já há um download em andamento.' });
       var lista = (msg.geradores || []).slice();
       parar = false; rodando = true;
-      acharAba().then(function (aba) {
+      acharAbaLogada().then(function (x) {
+        var aba = x.aba;
         if (!aba) { enviar({ acao: 'fim', motivo: 'sem-aba' }); return; }
+        if (!x.logado) { enviar({ acao: 'fim', motivo: 'login', parouEm: 0 }); return; }
+        // se a aba mudar de página no meio (ex.: a CEMIG recarregou), acha de novo a aba logada e tenta outra vez
+        function naAba(inst) {
+          return rodarNaAba(aba.id, cemigBaixarUm, [inst]).catch(function (e) {
+            return acharAbaLogada().then(function (y) {
+              if (!y.aba || !y.logado) return { erro: 'login', msg: 'A aba do Cemig Atende saiu do login (' + e.message + ').' };
+              aba = y.aba; return rodarNaAba(aba.id, cemigBaixarUm, [inst]);
+            });
+          });
+        }
         var i = 0;
         function proximo() {
           if (parar) return enviar({ acao: 'fim', motivo: 'parado' });
           if (i >= lista.length) return enviar({ acao: 'fim', motivo: 'ok' });
           var g = lista[i++];
           enviar({ acao: 'comecou', inst: g.inst, n: i, total: lista.length });
-          return rodarNaAba(aba.id, cemigBaixarUm, [g.inst]).then(function (r) {
+          return naAba(g.inst).then(function (r) {
             r = r || { erro: 'rede', msg: 'Sem resposta da aba da CEMIG.' };
-            if (r.erro === 'rede') return rodarNaAba(aba.id, cemigBaixarUm, [g.inst]).then(function (r2) { return r2 || r; }); // tenta de novo uma vez
+            if (r.erro === 'rede') return naAba(g.inst).then(function (r2) { return r2 || r; }); // tenta de novo uma vez
             return r;
           }).then(function (r) {
             enviar(Object.assign({ acao: 'item', inst: g.inst, n: i, total: lista.length }, r));
