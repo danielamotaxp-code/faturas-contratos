@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WattWise · Faturas e Contratos</title>
   <link rel="stylesheet" href="assets/style.css?v=202612031300">
-  <link rel="stylesheet" href="assets/embutido.css?v=2">
+  <link rel="stylesheet" href="assets/embutido.css?v=3">
 <style>
   /* Faturas e Contratos normal: sem a aba das planilhas de ouvidorias (ela fica em Ouvidorias Cemig) */
   html:not(.modo-planilhas-ouv) .so-planilhas-ouv { display: none !important; }
@@ -154,10 +154,46 @@
 
   <div id="tooltip" class="tooltip" hidden></div>
   <div id="aviso" class="aviso" role="status" hidden></div>
+  <script>
+  /* Empresa da página (07/12/2026): WattWise (padrão) ou WeGen / SmartBen (?lado=ws, com a troca no topo).
+     Cada empresa tem os próprios dados no repositório privado (dados/ = WattWise, dados-wegen/, dados-smartben/). */
+  (function () {
+    var q = new URLSearchParams(location.search), lado = q.get('lado'), e = q.get('empresa');
+    var EMP = { wattwise: { nome: 'WattWise', letra: 'W', prefixo: 'dados/', sistema: 'wattwise.app.br', cor: '#d23c80' },
+      wegen: { nome: 'WeGen', letra: 'W', prefixo: 'dados-wegen/', sistema: 'sistema da WeGen', cor: '#1e874b' },
+      smartben: { nome: 'SmartBen', letra: 'S', prefixo: 'dados-smartben/', sistema: 'sistema da SmartBen', cor: '#1d5fc2' } };
+    if (lado === 'ws') { var ult = null; try { ult = localStorage.getItem('fc_empresa_ws'); } catch (x) {} if (e !== 'wegen' && e !== 'smartben') e = ult === 'smartben' ? 'smartben' : 'wegen'; }
+    if (!EMP[e]) e = 'wattwise';
+    window.FC = Object.assign({ id: e, lado: lado === 'ws' ? 'ws' : 'ww', sufixo: e === 'wattwise' ? '' : ' ' + EMP[e].nome }, EMP[e]);
+    document.documentElement.dataset.empresa = e;
+    document.addEventListener('DOMContentLoaded', function () {
+      document.title = FC.nome + ' · Faturas e Contratos';
+      document.querySelectorAll('.marca strong').forEach(function (x) { x.textContent = FC.nome; });
+      document.querySelectorAll('.marca-logo').forEach(function (x) { x.textContent = FC.letra; });
+      if (FC.lado !== 'ws') return;
+      var nav = document.querySelector('nav.abas'); if (!nav) return;
+      var bar = document.createElement('div'); bar.className = 'fc-empresas'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Empresa');
+      bar.innerHTML = '<span>Empresa:</span>' + ['wegen', 'smartben'].map(function (k) { return '<button type="button" data-fc-emp="' + k + '" aria-pressed="' + (k === FC.id) + '" style="--c:' + EMP[k].cor + '">' + EMP[k].nome + '</button>'; }).join('');
+      nav.parentNode.insertBefore(bar, nav);
+      bar.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-fc-emp]'); if (!b || b.dataset.fcEmp === FC.id) return;
+        try { localStorage.setItem('fc_empresa_ws', b.dataset.fcEmp); } catch (x) {}
+        location.href = location.pathname + '?lado=ws&empresa=' + b.dataset.fcEmp + location.hash;
+      });
+      try { if (window.PLAT && PLAT.marca) PLAT.marca('faturas-ws', [FC.id]); } catch (x) {}
+    });
+  })();
+  </script>
+  <style>
+    .fc-empresas{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+    .fc-empresas span{font-weight:600;color:var(--muted,#5b6b7d)}
+    .fc-empresas button{font:inherit;font-weight:700;padding:7px 16px;border-radius:999px;border:2px solid var(--c);background:transparent;color:var(--c);cursor:pointer}
+    .fc-empresas button[aria-pressed="true"]{background:var(--c);color:#fff}
+  </style>
   <script src="assets/vendor/cpexcel.js?v=202611181545"></script>
   <script src="assets/vendor/xlsx.bundle.js?v=202612011500"></script>
   <script src="assets/regras.js?v=202612021340"></script>
-  <script src="assets/planilhas.js?v=202612022015"></script>
+  <script src="assets/planilhas.js?v=202612071130"></script>
   <script src="assets/armazenamento.js?v=202611251450"></script>
   <script src="assets/auditada.js?v=202611181545"></script>
   <script src="assets/google.js?v=202612011500"></script>
@@ -166,8 +202,8 @@
   <script src="assets/vendor/jszip.min.js?v=3.10.2"></script>
   <script src="assets/auditoria-xml.js?v=202612041120"></script>
   <script src="assets/auditoria-xml-pasta.js?v=202612022300"></script>
-  <script src="assets/auditoria-xml-tela.js?v=202612071110"></script>
+  <script src="assets/auditoria-xml-tela.js?v=202612071130"></script>
   <script src="assets/verificacao-ouvidorias.js?v=202612021945"></script>
-  <script src="assets/app.js?v=202612031300"></script>
+  <script src="assets/app.js?v=202612071130"></script>
 </body>
 </html>

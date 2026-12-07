@@ -146,7 +146,7 @@
       ? abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Data de assinatura', 'Status contrato', 'Dia de vencimento do boleto', 'Detalhes'],
         a.pendentes.map(function (p) { var c = dc[R.chaveInstalacao(p.instalacao)] || {}; return [p.instalacao, p.cliente, p.cpfCnpj, c.assinatura || 'Sem contrato na planilha', c.status || '', c.venc || '', p.info]; }))
       : abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Detalhes'], a.pendentes.map(function (p) { return [p.instalacao, p.cliente, p.cpfCnpj, p.info]; })), 'Pendentes');
-    return { nomeGerado: 'Faturas Pendentes – ' + mes.rotulo + ' – gerada em ' + quando.nome, bytes: gravar(out), semanas: [atual], abaOrigem: nomeAba };
+    return { nomeGerado: 'Faturas Pendentes' + ((window.FC && window.FC.sufixo) || '') + ' – ' + mes.rotulo + ' – gerada em ' + quando.nome, bytes: gravar(out), semanas: [atual], abaOrigem: nomeAba };
   }
 
   /** ABA 2: gera "Contratos sem Faturas – <Mês> – gerada em <data>". */
@@ -164,7 +164,7 @@
     X.utils.book_append_sheet(out, abaSimples(['Gerada em', 'Contratos vinculados', 'Com fatura de ' + mes.rotulo, 'Sem fatura', 'Faturas de ' + mes.rotulo + ' no gateway', 'Desconectados/inativos (desconsiderados)'],
       [[quando.texto, atual.total, atual.comFatura, atual.pendentes.length, atual.faturasDoMes, desconsiderados]]), 'Resumo');
     X.utils.book_append_sheet(out, abaDeDados(c.cab, linhas, null), 'Contratos sem fatura');
-    return { nomeGerado: 'Contratos sem Faturas – ' + mes.rotulo + ' – gerada em ' + quando.nome, bytes: gravar(out), semanas: [atual], abaOrigem: par.c + ' + ' + par.f };
+    return { nomeGerado: 'Contratos sem Faturas' + ((window.FC && window.FC.sufixo) || '') + ' – ' + mes.rotulo + ' – gerada em ' + quando.nome, bytes: gravar(out), semanas: [atual], abaOrigem: par.c + ' + ' + par.f };
   }
 
   /** Data e hora da geração: texto para a planilha ("02/12/2026 13:33") e para o nome do arquivo ("02-12-2026 13h33"). */

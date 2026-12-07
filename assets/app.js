@@ -3,7 +3,7 @@
 
   var A = window.Armazenamento, R = window.Regras, P = window.Planilhas;
   var USUARIOS_PADRAO = [['daniela', 'Daniela'], ['paula', 'Paula'], ['ytala', 'Ytala']];
-  var ARQ_INDICE = 'dados/indice.json';
+  var ARQ_INDICE = window.FC.prefixo + 'indice.json';
   var estado = { chaveGoogle: '', clientIdGoogle: '', modo: { faturas: 'arquivo', contratos: 'arquivo' }, alvo: {}, repo: null, nome: '', cofre: null, registros: [] };
 
   var TEXTOS = {
@@ -237,8 +237,8 @@
   /* ---------- Contratos sem Faturas: duas planilhas (contratos + faturas do gateway) ---------- */
   // onde pegar cada planilha no sistema da WattWise (wattwise.app.br): sempre sem filtro, o sistema gera tudo
   var ONDE_PEGAR = {
-    c: '<ol><li>No sistema (<b>wattwise.app.br</b>), menu da esquerda: <b>Comercial → Contrato cliente</b>.</li><li>Desça até o fim da página, em <b>Gerar Relatório de Contratos</b>.</li><li>Não precisa filtrar nada (Status, Parceiro, Backoffice e datas em branco).</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>contrato_cliente_….xlsx</b>.</li></ol>',
-    f: '<ol><li>No sistema (<b>wattwise.app.br</b>), menu da esquerda: <b>Financeiro → GD → Gateway de pagamento</b>.</li><li>Desça até o fim da lista de faturas.</li><li>Não precisa filtrar nada.</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>fatura_….xlsx</b>.</li></ol>'
+    c: '<ol><li>No sistema (<b>' + window.FC.sistema + '</b>), menu da esquerda: <b>Comercial → Contrato cliente</b>.</li><li>Desça até o fim da página, em <b>Gerar Relatório de Contratos</b>.</li><li>Não precisa filtrar nada (Status, Parceiro, Backoffice e datas em branco).</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>contrato_cliente_….xlsx</b>.</li></ol>',
+    f: '<ol><li>No sistema (<b>' + window.FC.sistema + '</b>), menu da esquerda: <b>Financeiro → GD → Gateway de pagamento</b>.</li><li>Desça até o fim da lista de faturas.</li><li>Não precisa filtrar nada.</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>fatura_….xlsx</b>.</li></ol>'
   };
   function ondePegar(id) { return ONDE_PEGAR[id] ? '<details class="onde-pegar"><summary>Onde pegar essa planilha?</summary>' + ONDE_PEGAR[id] + '</details>' : ''; }
   function htmlFonte(id, titulo) {
@@ -310,7 +310,7 @@
         resultado = P.processarLivro(aba, nomeMes, junto.wb, quando);
         resultado.abaOrigem = c.nome + ' (' + junto.abaC + ') + ' + f.nome + ' (' + junto.abaF + ')';
         resultado.original = P.gravar(junto.wb);
-        var nomeEnviada = 'Contratos e Faturas – ' + resultado.mes.rotulo + ' – enviada em ' + quando.nome + '.xlsx';
+        var nomeEnviada = 'Contratos e Faturas' + window.FC.sufixo + ' – ' + resultado.mes.rotulo + ' – enviada em ' + quando.nome + '.xlsx';
         passo('Salvando a cópia das duas planilhas e a planilha gerada…');
         return salvarProcessamento(aba, nomeEnviada, resultado, passo, '').then(function (reg) { return [reg, resultado]; });
       });
@@ -373,7 +373,7 @@
   /** Grava no repositório privado: arquivo enviado, arquivo gerado, histórico, clientes e índice. */
   function salvarProcessamento(aba, nomeArquivo, r, passo, linkOrigem) {
     var repo = estado.repo, agora = new Date(), id = carimbo(agora);
-    var pasta = 'dados/arquivos/' + r.mes.chave + '/';
+    var pasta = window.FC.prefixo + 'arquivos/' + r.mes.chave + '/';
     var ext = (/\.[a-z0-9]+$/i.exec(nomeArquivo) || ['.xlsx'])[0].toLowerCase();
     var caminhoOrigem = pasta + 'enviadas/' + id + ' ' + arquivoSeguro(nomeArquivo.replace(/\.[a-z0-9]+$/i, '')) + ext;
     var caminhoGerado = pasta + 'geradas/' + id + ' ' + arquivoSeguro(r.nomeGerado) + '.xlsx';
@@ -581,7 +581,7 @@
 
 
   /* ---------- aba Ouvidorias: listas de quem precisa de ouvidoria (Reclamação 6) ---------- */
-  var ARQ_OUV = 'dados/ouvidorias.json';
+  var ARQ_OUV = window.FC.prefixo + 'ouvidorias.json';
   var PLANILHA_OUV_PADRAO = 'https://docs.google.com/spreadsheets/d/1T55s2hcu4n0_O50vk5ZKbidlbMpnwzs00btX-IMLQQ4/edit';
   // Formato das abas da planilha de ouvidorias (uma aba por data). As 4 últimas colunas a plataforma vai atualizando.
   var COLS_OUV = ['Colaborador', 'Cliente', 'Usina', 'Instalação', 'Unid. Consumidora', 'Mês Referencia', 'CPF / CNPJ', 'Data Vencimento Boleto',

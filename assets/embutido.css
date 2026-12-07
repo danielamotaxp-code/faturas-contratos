@@ -22,3 +22,9 @@ html.escuro .ouv-chip.cinza, html.escuro .ouv-sit.nao { background: #2a323c; col
 html.escuro .grafico .grade { stroke: #2e3843; }
 html.escuro .tooltip, html.escuro .aviso { background: #e6ebf0; color: #12161b; }
 html.escuro a { color: #f08bb8; }
+
+/* WeGen (verde) e SmartBen (azul) na mesma página (?lado=ws) */
+html.plat-embutido[data-empresa="wegen"]:root { --azul: #1e874b; --azul-escuro: #156a3a; --azul-claro: #dff2e6; --azul-medio: #4fae76; }
+html.plat-embutido[data-empresa="smartben"]:root { --azul: #1d5fc2; --azul-escuro: #154a99; --azul-claro: #e0ebfb; --azul-medio: #5a8fdc; }
+html.escuro[data-empresa="wegen"]:root { --azul: #2fa864; --azul-escuro: #6fd39a; --azul-claro: #173022; --azul-medio: #6fd39a; }
+html.escuro[data-empresa="smartben"]:root { --azul: #3d7be0; --azul-escuro: #8bb8ff; --azul-claro: #1a2a47; --azul-medio: #8bb8ff; }
