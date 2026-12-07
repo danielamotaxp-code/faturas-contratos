@@ -160,7 +160,8 @@
             '<label class="ax-check" id="ax-so-sem-l" hidden><input type="checkbox" id="ax-so-sem" checked> Auditar só as linhas <b>"Contrato sem faturas"</b> (coluna Mês de referência)</label>' +
             '<div id="ax-plan-info" class="dica"></div>' +
             '<div style="margin-top:8px"><b>Planilha do gateway mais nova</b> <span class="dica" style="margin:0">(opcional – se não colocar, vale a que foi enviada junto com a planilha gerada)</span>' +
-              '<details class="onde-pegar"><summary>Onde pegar o gateway?</summary><ol><li>No sistema (<b>' + window.FC.sistema + '</b>): <b>Financeiro → GD → Gateway de pagamento</b>.</li><li>Desça até o fim da lista, sem filtrar nada, e clique em <b>Gerar relatório</b> (baixa <b>fatura_….xlsx</b>).</li></ol></details>' +
+              (window.FC.lado === 'ws' ? '<details class="onde-pegar"><summary>Onde pegar?</summary><ol><li>No <b>Origem</b>, o relatório de <b>contas faturadas</b> (baixa <b>ContasFaturadas_….xls</b>). Envie como ele baixou.</li></ol></details>'
+                : '<details class="onde-pegar"><summary>Onde pegar o gateway?</summary><ol><li>No sistema (<b>' + window.FC.sistema + '</b>): <b>Financeiro → GD → Gateway de pagamento</b>.</li><li>Desça até o fim da lista, sem filtrar nada, e clique em <b>Gerar relatório</b> (baixa <b>fatura_….xlsx</b>).</li></ol></details>') +
               '<div class="filtros" style="margin-top:4px"><input type="file" id="ax-gw" accept=".xlsx,.xls"></div><div id="ax-gw-info" class="dica"></div></div>' +
             '<div class="ax-revisada"><b>Auditoria revisada</b> <span class="dica" style="margin:0">(opcional – escolha a última auditoria feita: a nova sai com os dados atualizados, os clientes novos e uma aba com a auditoria anterior)</span>' +
               '<div class="filtros" style="margin-top:4px"><select id="ax-ant" class="campo"></select><span class="dica" style="margin:0">ou o arquivo:</span><input type="file" id="ax-ant-arq" accept=".xlsx,.xls"></div>' +
@@ -252,7 +253,7 @@
       if (antes && lista.some(function (r) { return r.id === antes; })) sel.value = antes; // mantém a escolhida
     }).catch(function (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
   }
-  function lerLivro(bytes) { var wb = window.XLSX.read(bytes, { type: 'array', cellDates: true }), abas = {}; wb.SheetNames.forEach(function (nm) { abas[nm] = window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); }); return { nomes: wb.SheetNames, abas: abas }; }
+  function lerLivro(bytes) { var wb = window.Planilhas.lerArquivo('x.xlsx', bytes), abas = {}; wb.SheetNames.forEach(function (nm) { abas[nm] = window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); }); return { nomes: wb.SheetNames, abas: abas }; }
   function gatewayDoLivro(l) {
     var melhor = null;
     l.nomes.forEach(function (nm) { var g = AX.lerGateway(l.abas[nm]); if (g && (!melhor || g.faturas > melhor.faturas)) melhor = g; });
@@ -366,7 +367,7 @@
     $('#ax-plan-info').textContent = 'Lendo o arquivo…'; $('#ax-reg').value = ''; est.reg = null; est.gw = null; est.gwNome = '';
     var g0 = null;
     f.arrayBuffer().then(function (buf) {
-      var wb = window.XLSX.read(buf, { type: 'array', cellDates: true }), abas = {};
+      var wb = window.Planilhas.lerArquivo(f.name, buf), abas = {};
       wb.SheetNames.forEach(function (nm) { abas[nm] = window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); });
       usarPlanilha(escolherAba(abas), f.name.replace(/\.[^.]+$/, ''), '');
       g0 = gatewayDoLivro({ nomes: wb.SheetNames, abas: abas }); if (g0) { est.gw = g0; est.gwNome = f.name; }
@@ -641,8 +642,11 @@
       '<div class="ax-passos">' +
         '<div class="ax-passo"><div class="ax-num">a</div><div class="ax-corpo"><b>Dia em que os arquivos foram baixados</b> <span class="dica" style="margin:0">(pode montar uma pasta por dia)</span>' +
           '<div class="filtros"><input type="date" id="ax1-mes" class="campo" style="width:auto"><span class="dica" id="ax1-mes-dica" style="margin:0"></span></div></div></div>' +
-        '<div class="ax-passo"><div class="ax-num">b</div><div class="ax-corpo"><b>Lista de geradores</b> <span class="dica" style="margin:0">(a planilha de <b>ordem de pagamento</b> do sistema – pega os geradores dos 2 meses mais recentes – ou outra planilha com as colunas Instalação e Gerador)</span>' +
-          '<details class="onde-pegar"><summary>Onde pegar a ordem de pagamento?</summary><ol><li>No sistema (<b>' + window.FC.sistema + '</b>), menu da esquerda: <b>Gerador → Ordem de pagamento</b>.</li><li>Desça até o fim da lista.</li><li>Não precisa filtrar nada (todos os status, todos os geradores, datas em branco).</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>ordemPagamento_….xlsx</b>.</li></ol></details>' +
+        (window.FC.lado === 'ws'
+            ? '<div class="ax-passo"><div class="ax-num">b</div><div class="ax-corpo"><b>Lista de geradores</b> <span class="dica" style="margin:0">(o relatório <b>completo de usinas</b> do Origem – entram as usinas Conectadas e Em processo de desconexão – ou outra planilha com as colunas Instalação e Gerador)</span>' +
+              '<details class="onde-pegar"><summary>Onde pegar o relatório de usinas?</summary><ol><li>No <b>Origem</b>, gere o relatório <b>completo de usinas</b> (baixa <b>RelatorioUsinas-completo<i>dd-mm-aaaa</i>.xls</b>).</li><li>Envie o arquivo como ele baixou.</li></ol></details>'
+            : '<div class="ax-passo"><div class="ax-num">b</div><div class="ax-corpo"><b>Lista de geradores</b> <span class="dica" style="margin:0">(a planilha de <b>ordem de pagamento</b> do sistema – pega os geradores dos 2 meses mais recentes – ou outra planilha com as colunas Instalação e Gerador)</span>' +
+              '<details class="onde-pegar"><summary>Onde pegar a ordem de pagamento?</summary><ol><li>No sistema (<b>' + window.FC.sistema + '</b>), menu da esquerda: <b>Gerador → Ordem de pagamento</b>.</li><li>Desça até o fim da lista.</li><li>Não precisa filtrar nada (todos os status, todos os geradores, datas em branco).</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>ordemPagamento_….xlsx</b>.</li></ol></details>') +
           '<div class="filtros" style="margin-top:6px"><input type="file" id="ax1-ger-arq" accept=".xlsx,.xls,.csv"></div>' +
           '<div class="dica" id="ax1-ger-info">Carregando a última lista salva…</div></div></div>' +
         '<div class="ax-passo"><div class="ax-num">c</div><div class="ax-corpo"><b>Baixar automaticamente da CEMIG</b> <span class="dica" style="margin:0">(todos os geradores da lista, sem clicar um por um)</span>' +
@@ -712,7 +716,7 @@
     var f = this.files[0]; if (!f) return;
     $('#ax1-ger-info').textContent = 'Lendo…';
     f.arrayBuffer().then(function (buf) {
-      var wb = window.XLSX.read(buf, { type: 'array' }), melhor = null;
+      var wb = window.Planilhas.lerArquivo(f.name, buf), melhor = null;
       wb.SheetNames.forEach(function (nm) {
         var g = window.AuditoriaXMLPasta.lerGeradores(window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }));
         if (g && (!melhor || g.length > melhor.length)) melhor = g;

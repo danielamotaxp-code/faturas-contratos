@@ -21,6 +21,15 @@
     }
   };
 
+  // WeGen e SmartBen: os relatórios vêm do sistema Origem (o processo é o mesmo da WattWise)
+  var ORIGEM = window.FC.lado === 'ws';
+  if (ORIGEM) {
+    TEXTOS.faturas.ajuda = 'Envie o relatório <b>Contas faturadas</b> do Origem (<b>ContasFaturadas_….xls</b>) e o relatório de <b>contratos</b> (<b>RelatorioAdmin-Contrato….xls</b>, traz a data de assinatura e o status do contrato). Pode enviar os arquivos do jeito que o Origem baixa, sem abrir nem converter. O mês automático é o mês que está sendo faturado (o mês com mais contas no relatório); se quiser outro, escolha o mês e o ano. Entram só os <b>últimos 3 meses</b>. Na planilha gerada, clientes com fatura do mês ficam em <b>azul</b> (todas as linhas) e os que ainda não têm ficam em <b>branco</b>.';
+    TEXTOS.contratos.ajuda = 'Envie <b>dois relatórios</b> do Origem: o de <b>contratos</b> (<b>RelatorioAdmin-Contrato….xls</b>) e o de <b>contas faturadas</b> (<b>ContasFaturadas_….xls</b>), do jeito que o Origem baixa. A plataforma compara os dois pela instalação e gera uma planilha nova só com os clientes que têm contrato com a ' + window.FC.nome + ' e não têm fatura gerada no mês. O mês automático é o mês que está sendo faturado; se quiser outro, escolha o mês e o ano.';
+  }
+  var ROT_F = ORIGEM ? 'Contas faturadas (ContasFaturadas_….xls)' : 'Planilha de faturas (gateway de pagamento)';
+  var ROT_C = ORIGEM ? 'Contratos (RelatorioAdmin-Contrato….xls)' : 'Planilha de contratos';
+
   /* ---------- utilitários ---------- */
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
@@ -185,14 +194,14 @@
         '<p class="ajuda">' + t.ajuda + '</p>' +
 
         '<form class="envio">' +
-          (aba === 'contratos' ? htmlFonte('c', '1. Planilha de contratos') + htmlFonte('f', '2. Planilha de faturas (gateway de pagamento)')
-            : htmlFonte('f', '1. Planilha de faturas (gateway de pagamento)') + htmlFonte('c', '2. Planilha de contratos (traz a data de assinatura, usada nos prazos das ouvidorias)')) +
+          (aba === 'contratos' ? htmlFonte('c', '1. ' + ROT_C) + htmlFonte('f', '2. ' + ROT_F)
+            : htmlFonte('f', '1. ' + ROT_F) + htmlFonte('c', '2. ' + ROT_C + ' (traz a data de assinatura, usada nos prazos das ouvidorias)')) +
           '<label class="semana">Mês <select class="campo sel-mes"><option value="">Automático (pelo nome; se não tiver, o mês atual)</option>' +
             MESES.map(function (m, i) { return '<option value="' + (i + 1) + '">' + m + '</option>'; }).join('') + '</select></label>' +
           '<label class="semana">Ano <select class="campo sel-ano">' + [-1, 0, 1].map(function (d) { var a = new Date().getFullYear() + d; return '<option value="' + a + '"' + (d === 0 ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label>' +
           '<button class="btn btn-primario" type="submit">Gerar planilha</button>' +
         '</form>' +
-        '<p class="dica">' + (aba === 'contratos' ? 'Os arquivos podem ter qualquer nome. O mês vem do nome da planilha de contratos ou do mês/ano escolhidos.' : 'O arquivo pode ter qualquer nome: escolha o mês e o ano, ou deixe automático (lido do nome do arquivo).') + '</p>' +
+        '<p class="dica">' + (ORIGEM ? 'Os arquivos podem ter qualquer nome. Sem escolher o mês, vale o mês com mais contas no relatório de contas faturadas.' : aba === 'contratos' ? 'Os arquivos podem ter qualquer nome. O mês vem do nome da planilha de contratos ou do mês/ano escolhidos.' : 'O arquivo pode ter qualquer nome: escolha o mês e o ano, ou deixe automático (lido do nome do arquivo).') + '</p>' +
         '<p class="alvo" hidden></p>' +
         '<div class="status" hidden></div>' +
       '</div>' +
@@ -239,6 +248,11 @@
   var ONDE_PEGAR = {
     c: '<ol><li>No sistema (<b>' + window.FC.sistema + '</b>), menu da esquerda: <b>Comercial → Contrato cliente</b>.</li><li>Desça até o fim da página, em <b>Gerar Relatório de Contratos</b>.</li><li>Não precisa filtrar nada (Status, Parceiro, Backoffice e datas em branco).</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>contrato_cliente_….xlsx</b>.</li></ol>',
     f: '<ol><li>No sistema (<b>' + window.FC.sistema + '</b>), menu da esquerda: <b>Financeiro → GD → Gateway de pagamento</b>.</li><li>Desça até o fim da lista de faturas.</li><li>Não precisa filtrar nada.</li><li>Clique em <b>Gerar relatório</b>. Baixa o arquivo <b>fatura_….xlsx</b>.</li></ol>'
+  };
+  if (ORIGEM) ONDE_PEGAR = {
+    c: '<ol><li>No <b>Origem</b>, gere o relatório de <b>contratos</b> (o arquivo baixa como <b>RelatorioAdmin-Contrato<i>dd-mm-aaaa</i>.xls</b>).</li><li>Não precisa filtrar nada: todos os status.</li><li>Envie o arquivo como ele baixou (é um .xls que o Excel às vezes avisa que é de outro formato; a plataforma lê normalmente).</li></ol>',
+    f: '<ol><li>No <b>Origem</b>, gere o relatório de <b>contas faturadas</b> (o arquivo baixa como <b>ContasFaturadas_<i>dd-mm-aaaa</i>.xls</b>).</li><li>Se der para escolher o status, deixe <b>todos</b> (inclusive as pagas): sem as pagas, quem já pagou o mês anterior não aparece na conferência.</li><li>Envie o arquivo como ele baixou.</li></ol>',
+    g: '<ol><li>No <b>Origem</b>, gere o relatório <b>completo de usinas</b> (o arquivo baixa como <b>RelatorioUsinas-completo<i>dd-mm-aaaa</i>.xls</b>).</li><li>Entram como geradores as usinas <b>Conectadas</b> e <b>Em processo de desconexão</b> (as desconectadas, canceladas e sem instalação ficam de fora).</li></ol>'
   };
   function ondePegar(id) { return ONDE_PEGAR[id] ? '<details class="onde-pegar"><summary>Onde pegar essa planilha?</summary>' + ONDE_PEGAR[id] + '</details>' : ''; }
   function htmlFonte(id, titulo) {
@@ -303,7 +317,7 @@
       c = x; passo('Lendo a planilha de faturas do gateway…');
       return lerFonte(ff);
     }).then(function (x) {
-      f = x; nomeMes = nomeComMes(c.nome, escolha);
+      f = x; nomeMes = nomeComMes(c.nome, escolha, f.wb);
       passo('Comparando contratos e faturas…');
       return esperarTela().then(function () {
         junto = juntarContratosFaturas(c, f);
@@ -330,24 +344,30 @@
   }
 
   /** Nome usado para saber o mês: o mês/ano escolhidos vêm na frente; sem escolha e sem mês no nome, vale o mês atual. */
-  function nomeComMes(nome, escolha) {
+  function nomeComMes(nome, escolha, wbFaturas) {
     if (escolha && escolha.mes) return R.MESES_NOME[escolha.mes - 1] + ' ' + escolha.ano + ' – ' + nome;
+    // relatório do Origem: o nome traz a data do download (ex.: 07-12-2026), não o mês; vale o mês com mais faturas (o que está sendo faturado)
+    if (wbFaturas && wbFaturas.origem) return wbFaturas.mesSugerido ? R.rotuloMes(wbFaturas.mesSugerido) + ' – ' + nome : (function () { var h = new Date(); return R.MESES_NOME[h.getMonth()] + ' ' + h.getFullYear() + ' – ' + nome; })();
     if (R.mesDoNome(nome)) return nome;
     var h = new Date(); return R.MESES_NOME[h.getMonth()] + ' ' + h.getFullYear() + ' – ' + nome;
   }
   /** Lê o arquivo do gateway, confere, gera e salva. Devolve true se deu certo. */
   function enviarArquivo(aba, arq, escolha, arqContratos) {
-    var passo = passoDe(aba), resultado, nomeMes = nomeComMes(arq.name, escolha), cwb = null;
+    var passo = passoDe(aba), resultado, nomeMes, cwb = null, nomeEnv = arq.name;
     passo('Lendo a planilha de contratos…');
     return concluir(aba, (arqContratos ? arqContratos.arrayBuffer().then(function (b) { cwb = P.lerArquivo(arqContratos.name, b); }) : Promise.resolve()).then(function () {
       passo('Lendo e conferindo "' + arq.name + '"…');
       return arq.arrayBuffer();
     }).then(function (buf) {
       return esperarTela().then(function () {
-        resultado = P.processar(aba, nomeMes, buf, new Date(), cwb);
-        resultado.original = new Uint8Array(buf);
+        var wb = P.lerArquivo(arq.name, buf);
+        nomeMes = nomeComMes(arq.name, escolha, wb);
+        resultado = P.processarLivro(aba, nomeMes, wb, new Date(), cwb);
+        // relatório do Origem (XML com extensão .xls): guarda já convertido em Excel, para a Auditoria XML ler depois
+        if (wb.origem) { resultado.original = P.gravar(wb); nomeEnv = arq.name.replace(/\.[a-z0-9]+$/i, '') + '.xlsx'; }
+        else resultado.original = new Uint8Array(buf);
         passo('Salvando a planilha enviada e a gerada…');
-        return salvarProcessamento(aba, arq.name, resultado, passo, '').then(function (reg) { return [reg, resultado]; });
+        return salvarProcessamento(aba, nomeEnv, resultado, passo, '').then(function (reg) { return [reg, resultado]; });
       });
     }));
   }

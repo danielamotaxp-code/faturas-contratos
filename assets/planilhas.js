@@ -10,8 +10,93 @@
   var COR_CABECALHO = '1F4E79';
   var BORDA = { style: 'thin', color: { rgb: 'D9DEE5' } };
 
-  /** Lê o arquivo enviado (.xlsx, .xls, .ods ou .csv). */
+  /* ---------- relatórios do sistema Origem (WeGen e SmartBen) ----------
+   * O Origem exporta ".xls" que na verdade são XML (<DocumentElement><Set>…</Set></DocumentElement>).
+   * Aqui viram uma planilha normal com os nomes de coluna que o resto da plataforma já entende (os mesmos da WattWise). */
+  var ABREV_MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  function dataBr(v) { var m = /^(\d{4})[\/\-](\d{2})[\/\-](\d{2})/.exec(v || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (v || ''); }
+  function numero(v) { var n = Number(String(v || '').replace(',', '.')); return v === '' || v == null || isNaN(n) ? (v || '') : n; }
+  function mesRef(v) { var c = R.mesDaCelula(v); if (!c) return v || ''; var p = c.split('-'); return ABREV_MES[Number(p[1]) - 1] + '/' + p[0]; }
+  function soDigitos(v) { return String(v || '').replace(/^'+/, '').trim(); }
+  var STATUS_GERADOR_ATIVO = /^(conectado|em processo de desconexao)$/;
+  // tipo: [nome da aba, [[tag, coluna, conversão]]]; o tipo é reconhecido pelas tags que só ele tem
+  var ORIGEM = {
+    faturas: { marca: ['idconta', 'referente'], aba: 'Faturas', cols: [
+      ['idconta', 'ID conta'], ['titularconta', 'Cliente'], ['cpfcnpj', 'CPF/CNPJ'], ['numinstalacao', 'Instalação', soDigitos],
+      ['unidadeconsumidora', 'Unidade consumidora', soDigitos], ['referente', 'Mês Referencia', mesRef], ['statuscontausina', 'Status da fatura'],
+      ['descusina', 'Usina'], ['siglausina', 'Sigla da usina'], ['totalkwh', 'Total consumo (kWh)', numero], ['energiainjetada', 'Injeção cooperativa (kWh)', numero],
+      ['rateiototalroi', 'Valor do boleto', numero], ['datavencimento', 'Data vencimento', dataBr], ['datagerada', 'Data em que foi gerada', dataBr],
+      ['gatewaypgto', 'Gateway de pagamento'], ['prefrecebimento', 'Preferência de recebimento'], ['nomecaptador', 'Captador'],
+      ['telefone', 'Telefone'], ['email', 'E-mail'], ['flagemailfaturaenviado', 'E-mail da fatura enviado'], ['refaturado', 'Refaturado']] },
+    contratos: { marca: ['idcontrato', 'statuscontrato'], aba: 'Contratos', cols: [
+      ['idcontrato', 'ID contrato'], ['titularconta', 'Titular'], ['cpf', 'CPF/CNPJ'], ['numinstalacao', 'Número instalação', soDigitos],
+      ['unidadeconsumidora', 'Unidade consumidora', soDigitos], ['statuscontrato', 'Status contrato'], ['dataassinatura', 'Data de assinatura', dataBr],
+      ['nomeusina', 'Nome usina'], ['usinaanterior', 'Usina anterior', function (v) { return String(v || '').trim(); }], ['percentualdesconto', 'Percentual de desconto', numero],
+      ['kwh', 'kWh contratado', numero], ['valorcontrato', 'Valor do contrato', numero], ['cidade', 'Cidade'], ['uf', 'UF'],
+      ['dataenvioassinatura', 'Data de envio para assinatura', dataBr], ['datageracao', 'Data de geração', dataBr], ['datamodificacao', 'Data de modificação', dataBr],
+      ['gatewaypgto', 'Gateway de pagamento'], ['datapreffatura', 'Data preferencial da fatura'], ['nomeparceiro', 'Parceiro'], ['parceiromaster', 'Parceiro master'],
+      ['apoioparceiro', 'Apoio do parceiro'], ['backoffice', 'Backoffice'], ['responsavelcnpj', 'Responsável (CNPJ)'],
+      ['emailrecebeconta', 'E-mail que recebe a conta'], ['whatsapprecebeconta', 'WhatsApp que recebe a conta'], ['telefone', 'Telefone'],
+      ['idparceiro', 'ID parceiro'], ['apelidoparceiro', 'Apelido do parceiro'], ['idparceiromaster', 'ID parceiro master']] },
+    usinas: { marca: ['nomeusina', 'kwhalvo'], aba: 'Geradores', cols: [
+      ['nomeusina', 'Gerador'], ['instalacao', 'Número instalação', soDigitos], ['sigla', 'Sigla'], ['statuscontrato', 'Status'],
+      ['razaosocial', 'Razão social'], ['cnpj', 'CNPJ'], ['tipoconexao', 'Tipo de conexão'], ['responsavel', 'Responsável'],
+      ['emailresponsavel', 'E-mail do responsável'], ['telefoneresponsavel', 'Telefone do responsável'], ['kwhalvo', 'kWh alvo', numero],
+      ['kwhmedia', 'kWh média', numero], ['desctarifa', 'Desconto tarifa (%)', numero], ['custor$', 'Custo (R$)', numero],
+      ['dataconexao', 'Data de conexão'], ['termino', 'Término'], ['dadospagamento', 'Dados de pagamento'], ['id', 'ID usina']] }
+  };
+  function desescapar(t) {
+    return t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+      .replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(Number(n)); })
+      .replace(/&#x([0-9a-f]+);/gi, function (m, n) { return String.fromCharCode(parseInt(n, 16)); }).replace(/&amp;/g, '&');
+  }
+  function tagOrigem(t) { return t.replace(/_x([0-9a-f]{4})_/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); }).toLowerCase(); }
+  /** Linhas do XML do Origem: [{ tag: valor }] ou null se não for esse formato. */
+  function linhasOrigem(buffer) {
+    var bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    var ini = new TextDecoder('utf-8').decode(bytes.subarray(0, 400)).replace(/^﻿/, '');
+    if (!/^\s*<\?xml/.test(ini) || !/<DocumentElement[\s>]/.test(ini)) return null;
+    var txt = new TextDecoder('utf-8').decode(bytes), out = [], re = /<Set>([\s\S]*?)<\/Set>/g, m;
+    while ((m = re.exec(txt))) {
+      var o = {}, rc = /<([A-Za-z_][\w.\-]*)>([\s\S]*?)<\/\1>/g, c;
+      while ((c = rc.exec(m[1]))) o[tagOrigem(c[1])] = desescapar(c[2]).trim();
+      out.push(o);
+    }
+    return out;
+  }
+  /** Mês sugerido das faturas: o mais recente com pelo menos 50 faturas (ou o que tem mais faturas). */
+  function mesSugerido(linhas) {
+    var n = {}; linhas.forEach(function (l) { var c = R.mesDaCelula(l.referente); if (c) n[c] = (n[c] || 0) + 1; });
+    var ks = Object.keys(n).sort(), bons = ks.filter(function (k) { return n[k] >= 50; });
+    if (bons.length) return bons[bons.length - 1];
+    return ks.sort(function (a, b) { return n[b] - n[a]; })[0] || null;
+  }
+  function livroOrigem(buffer) {
+    var L = linhasOrigem(buffer); if (!L) return null;
+    var tags = {}; L.slice(0, 50).forEach(function (l) { Object.keys(l).forEach(function (k) { tags[k] = 1; }); });
+    var tipo = Object.keys(ORIGEM).filter(function (t) { return ORIGEM[t].marca.every(function (k) { return tags[k]; }); })[0];
+    if (!tipo) throw new Error('Esse arquivo do Origem não é um dos relatórios conhecidos (ContasFaturadas, RelatorioAdmin-Contrato ou RelatorioUsinas).');
+    var def = ORIGEM[tipo], usadas = {};
+    def.cols.forEach(function (c) { usadas[c[0]] = 1; });
+    var extras = Object.keys(tags).filter(function (k) { return !usadas[k]; }); // coluna nova que o Origem passar a mandar
+    var linhas = L;
+    if (tipo === 'usinas') linhas = L.filter(function (l) { return /^\d{9,}$/.test(soDigitos(l.instalacao)) && !/^9+$/.test(soDigitos(l.instalacao)) && STATUS_GERADOR_ATIVO.test(R.normalizar(l.statuscontrato)); });
+    var cab = def.cols.map(function (c) { return c[1]; }).concat(extras);
+    var aoa = [cab].concat(linhas.map(function (l) {
+      return def.cols.map(function (c) { var v = l[c[0]] == null ? '' : l[c[0]]; return c[2] ? c[2](v) : v; }).concat(extras.map(function (k) { return l[k] == null ? '' : l[k]; }));
+    }));
+    var wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = cab.map(function (h) { return { wch: Math.min(40, Math.max(12, String(h).length + 3)) }; });
+    X.utils.book_append_sheet(wb, ws, def.aba);
+    wb.origem = tipo;
+    if (tipo === 'faturas') wb.mesSugerido = mesSugerido(L);
+    return wb;
+  }
+
+  /** Lê o arquivo enviado (.xlsx, .xls, .ods ou .csv; também os relatórios XML do Origem). */
   function lerArquivo(nome, buffer) {
+    var o = livroOrigem(buffer);
+    if (o) return o;
     if (/\.csv$/i.test(nome)) {
       var txt = new TextDecoder('utf-8').decode(buffer);
       var sep = (txt.split('\n')[0].match(/;/g) || []).length > (txt.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
@@ -128,6 +213,15 @@
   function gerarFaturas(wb, mes, quando, contratosWb) {
     var nomeAba = R.abaFaturas(wb.SheetNames, null);
     var d = dadosDaAba(wb, nomeAba);
+    var dc = datasDosContratos(contratosWb);
+    // Faturas sem a coluna de status do contrato (ex.: Origem): o status vem da planilha de contratos, para os desconectados ficarem de fora igual na WattWise
+    if (dc && !R.colunasStatus(d.cab).length) {
+      var ciS = R.coluna(d.cab, [/^instalacao$/, /instala/]);
+      if (ciS >= 0) {
+        d.cab = d.cab.concat(['Status Contrato Atual']);
+        d.linhas = d.linhas.map(function (l) { var c = dc[R.chaveInstalacao(l[ciS])]; return l.concat([c ? c.status : '']); });
+      }
+    }
     var f = R.filtrarUltimosMeses(d.cab, d.linhas, d.indices, mes.chave);
     if (!f.linhas.length) throw new Error('A planilha de faturas não tem faturas de ' + f.janela.map(R.rotuloMes).join(', ') + '.');
     var st = R.filtrarStatus(d.cab, f.linhas, f.indices); // desconectados e inativos ficam de fora
@@ -141,7 +235,6 @@
     X.utils.book_append_sheet(out, abaSimples(['Gerada em', 'Meses considerados', 'Linhas (faturas)', 'Instalações', 'Com fatura de ' + mes.rotulo, 'Sem fatura (gerar)', 'Linhas de outros meses (fora do filtro)', 'Desconectados/inativos (desconsiderados)'],
       [[quando.texto, meses, atual.linhas, atual.total, atual.comFatura, atual.pendentes.length, atual.removidas, st.instalacoes]]), 'Resumo');
     X.utils.book_append_sheet(out, abaDeDados(d.cab, f.linhas, a.cores), 'Faturas');
-    var dc = datasDosContratos(contratosWb);
     X.utils.book_append_sheet(out, dc
       ? abaSimples(['Instalação', 'Cliente', 'CPF/CNPJ', 'Data de assinatura', 'Status contrato', 'Dia de vencimento do boleto', 'Detalhes'],
         a.pendentes.map(function (p) { var c = dc[R.chaveInstalacao(p.instalacao)] || {}; return [p.instalacao, p.cliente, p.cpfCnpj, c.assinatura || 'Sem contrato na planilha', c.status || '', c.venc || '', p.info]; }))
@@ -204,6 +297,6 @@
   }
 
   var api = { processar: processar, processarLivro: processarLivro, livroDeAbas: livroDeAbas, gravar: gravar,
-    lerArquivo: lerArquivo, dadosDaAba: dadosDaAba, quandoDe: quandoDe };
+    lerArquivo: lerArquivo, livroOrigem: livroOrigem, dadosDaAba: dadosDaAba, quandoDe: quandoDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Planilhas = api;
 })(this);

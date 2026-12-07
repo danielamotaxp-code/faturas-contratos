@@ -160,8 +160,8 @@
   (function () {
     var q = new URLSearchParams(location.search), lado = q.get('lado'), e = q.get('empresa');
     var EMP = { wattwise: { nome: 'WattWise', letra: 'W', prefixo: 'dados/', sistema: 'wattwise.app.br', cor: '#d23c80' },
-      wegen: { nome: 'WeGen', letra: 'W', prefixo: 'dados-wegen/', sistema: 'sistema da WeGen', cor: '#1e874b' },
-      smartben: { nome: 'SmartBen', letra: 'S', prefixo: 'dados-smartben/', sistema: 'sistema da SmartBen', cor: '#1d5fc2' } };
+      wegen: { nome: 'WeGen', letra: 'W', prefixo: 'dados-wegen/', sistema: 'Origem', cor: '#1e874b' },
+      smartben: { nome: 'SmartBen', letra: 'S', prefixo: 'dados-smartben/', sistema: 'Origem', cor: '#1d5fc2' } };
     if (lado === 'ws') { var ult = null; try { ult = localStorage.getItem('fc_empresa_ws'); } catch (x) {} if (e !== 'wegen' && e !== 'smartben') e = ult === 'smartben' ? 'smartben' : 'wegen'; }
     if (!EMP[e]) e = 'wattwise';
     window.FC = Object.assign({ id: e, lado: lado === 'ws' ? 'ws' : 'ww', sufixo: e === 'wattwise' ? '' : ' ' + EMP[e].nome }, EMP[e]);
@@ -193,7 +193,7 @@
   <script src="assets/vendor/cpexcel.js?v=202611181545"></script>
   <script src="assets/vendor/xlsx.bundle.js?v=202612011500"></script>
   <script src="assets/regras.js?v=202612021340"></script>
-  <script src="assets/planilhas.js?v=202612071130"></script>
+  <script src="assets/planilhas.js?v=202612071400"></script>
   <script src="assets/armazenamento.js?v=202611251450"></script>
   <script src="assets/auditada.js?v=202611181545"></script>
   <script src="assets/google.js?v=202612011500"></script>
@@ -202,8 +202,8 @@
   <script src="assets/vendor/jszip.min.js?v=3.10.2"></script>
   <script src="assets/auditoria-xml.js?v=202612041120"></script>
   <script src="assets/auditoria-xml-pasta.js?v=202612022300"></script>
-  <script src="assets/auditoria-xml-tela.js?v=202612071130"></script>
+  <script src="assets/auditoria-xml-tela.js?v=202612071400"></script>
   <script src="assets/verificacao-ouvidorias.js?v=202612021945"></script>
-  <script src="assets/app.js?v=202612071130"></script>
+  <script src="assets/app.js?v=202612071400"></script>
 </body>
 </html>
